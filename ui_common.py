@@ -141,7 +141,8 @@ def open_record_form(parent, config, on_saved, record_id=None):
         ttk.Label(form, text=field["label"]).grid(
             row=row_number, column=0, sticky="w", padx=10, pady=5
         )
-        if field["type"] == "choice":
+        field_type = field.get("type")
+        if field_type == "choice":
             try:
                 options = database.fetch_all(field["options_query"])
             except database.DatabaseError as error:
@@ -157,7 +158,7 @@ def open_record_form(parent, config, on_saved, record_id=None):
                 widget.configure(state="disabled")
         else:
             widget = ttk.Entry(form, width=39)
-            if field["type"] == "date" and field.get("required", True):
+            if field_type == "date" and field.get("required", True):
                 widget.insert(0, date.today().isoformat())
         widget.grid(row=row_number, column=1, sticky="ew", padx=10, pady=5)
         widgets[field["name"]] = widget
@@ -183,7 +184,7 @@ def open_record_form(parent, config, on_saved, record_id=None):
         for field in fields:
             value = record[field["name"]]
             widget = widgets[field["name"]]
-            if field["type"] == "choice":
+            if field.get("type") == "choice":
                 display = next(
                     (
                         label
@@ -203,16 +204,17 @@ def open_record_form(parent, config, on_saved, record_id=None):
                 raw_value = widgets[field["name"]].get().strip()
                 if field.get("required", True) and not raw_value:
                     raise ValueError(f"{field['label']} is required.")
+                field_type = field.get("type")
                 if not raw_value:
                     values[field["name"]] = None
-                elif field["type"] == "choice":
+                elif field_type == "choice":
                     try:
                         values[field["name"]] = option_maps[field["name"]][raw_value]
                     except KeyError as error:
                         raise ValueError(
                             f"Choose a valid value for {field['label']}."
                         ) from error
-                elif field["type"] == "integer":
+                elif field_type == "integer":
                     try:
                         number = int(raw_value)
                     except ValueError as error:
@@ -222,7 +224,7 @@ def open_record_form(parent, config, on_saved, record_id=None):
                     if number < 0:
                         raise ValueError(f"{field['label']} cannot be negative.")
                     values[field["name"]] = number
-                elif field["type"] == "decimal":
+                elif field_type == "decimal":
                     try:
                         amount = Decimal(raw_value)
                     except InvalidOperation as error:
@@ -234,14 +236,14 @@ def open_record_form(parent, config, on_saved, record_id=None):
                     if amount < 0:
                         raise ValueError(f"{field['label']} cannot be negative.")
                     values[field["name"]] = amount
-                elif field["type"] == "date":
+                elif field_type == "date":
                     try:
                         values[field["name"]] = date.fromisoformat(raw_value)
                     except ValueError as error:
                         raise ValueError(
                             f"{field['label']} must use YYYY-MM-DD format."
                         ) from error
-                elif field["type"] == "email":
+                elif field_type == "email":
                     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", raw_value):
                         raise ValueError(
                             f"Enter a valid email address for {field['label']}."

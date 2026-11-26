@@ -41,7 +41,7 @@ def connect():
             "ODBC Driver 18 or set REPAIR_DB_DRIVER to an installed driver name."
         )
 
-    server = os.getenv("REPAIR_DB_SERVER", r"localhost\SQLEXPRESS")
+    server = os.getenv("REPAIR_DB_SERVER", "DESKTOP-ES1IP8M")
     database = os.getenv("REPAIR_DB_NAME", "RepairManagementDB")
     authentication = os.getenv("REPAIR_DB_AUTH", "windows").lower()
     connection_parts = [
