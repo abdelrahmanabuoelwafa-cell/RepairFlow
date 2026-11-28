@@ -6,11 +6,15 @@ application uses Microsoft SQL Server through `pyodbc`; SQL Server is required
 for database operations. Windows with a local SQL Server installation is the
 primary target.
 
+The app is a single-window workspace: a dark sidebar switches between a live
+**Dashboard** and the seven entity sections. The dashboard shows KPI cards, a
+repair-status pipeline, recent repairs, and quick links to every section.
+
 ## Project files
 
-- `main.py` — main menu and application entry point.
-- `database.py` — SQL Server configuration and database operations.
-- `ui_common.py` — shared forms, CRUD window, validation, and relationship dialog.
+- `main.py` — application shell, sidebar navigation, and live dashboard.
+- `database.py` — SQL Server connection, query helpers, and friendly errors.
+- `ui_common.py` — shared theme, CRUD view, forms, validation, and relationship dialog.
 - `customers.py`, `devices.py`, `repair_shops.py`, `suppliers.py`, `modules.py`,
   `repairs.py`, `payments.py` — configuration and entry points for each section.
 - `sql/create_database.sql` — creates the database and all nine tables.
@@ -23,11 +27,15 @@ primary target.
 
 Install Python 3 from [python.org](https://www.python.org/downloads/) and select
 **Add python.exe to PATH**. Install [SQL Server Express](https://www.microsoft.com/sql-server/sql-server-downloads)
-as a Database Engine using the default named instance `SQLEXPRESS`, and install
+as a Database Engine using either the default instance `MSSQLSERVER` or a named
+instance such as `SQLEXPRESS`, and install
 [SQL Server Management Studio (SSMS)](https://learn.microsoft.com/sql/ssms/download-sql-server-management-studio-ssms)
 to administer the database. During setup, enable Windows Authentication and
-grant your Windows account access to the SQL Server instance. The application
-defaults to `localhost\SQLEXPRESS` with Windows Authentication.
+grant your Windows account access to the SQL Server instance.
+
+The application defaults to the server `localhost` and the database
+`RepairManagementDB` with Windows Authentication. If your instance is named,
+set `REPAIR_DB_SERVER` as shown below.
 
 Install Microsoft's [ODBC Driver 18 for SQL Server](https://learn.microsoft.com/sql/connect/odbc/download-odbc-driver-for-sql-server).
 `pyodbc` is the Python package; Microsoft's ODBC Driver is a separate system
@@ -46,15 +54,15 @@ The script creates `.venv` and installs the dependency in `requirements.txt`.
 ### 3. Create the database
 
 In SSMS, open `sql/create_database.sql` and execute it. The script creates
-`RepairManagementDB` and the seven entity tables plus `SUPPLIER_MODULE` and
-`REPAIR_MODULE`. It is intended for a fresh database; do not run it again after
-the tables have already been created.
+`RepairManagementDB`, the seven entity tables, and the two junction tables
+(`SUPPLIER_MODULE` and `REPAIR_MODULE`). Run it once against a fresh database;
+the `CREATE TABLE` statements will fail if the tables already exist.
 
 ### 4. Configure the SQL Server connection
 
-The default connection uses Windows Authentication and
-`localhost\SQLEXPRESS`. Before launching, set environment variables in the
-same Command Prompt if your instance or database name differs:
+The default connection uses Windows Authentication, the server `localhost`, and
+the database `RepairManagementDB`. Set environment variables in the same
+Command Prompt if your instance or database name differs:
 
 ```bat
 set REPAIR_DB_SERVER=localhost\SQLEXPRESS
@@ -90,19 +98,38 @@ local development instance.
 .venv\Scripts\python main.py
 ```
 
-The main menu opens without connecting to SQL Server. Opening an entity window
-attempts the database connection and shows a clear error if SQL Server or its
-ODBC driver is unavailable.
+The window opens immediately. The dashboard and each entity section load data
+from SQL Server; if SQL Server or its ODBC driver is unavailable, the affected
+view shows a clear inline error with a **Retry** button and the sidebar badge
+changes to **Offline**.
 
 ## Using the application
 
-Each main-menu button opens a window with a record table and Add, Edit, Delete,
-and Refresh actions. Device, repair, and payment forms use dropdowns that show
-readable customer, device, shop, and repair choices. Required values, numbers,
-dates, and email addresses are validated. Deleting a record referenced by
-another record is blocked by SQL Server foreign keys and shown as an error.
+- **Dashboard** — live customer, device, active-repair, and paid-revenue totals;
+  a repair pipeline by status; the five most recent repairs; and quick cards for
+  every section. **Refresh** reloads the metrics.
+- **Sidebar** — switches between Dashboard, Customers, Devices, Repair Shops,
+  Module Suppliers, Modules, Repairs, and Payments.
+- **Search** — filters the current table as you type; the `✕` button clears it.
+- **Sort** — click any column header to sort, and click again to reverse.
+- **Add / Edit / Delete / Refresh** — buttons above each table. Double-click a
+  row (or press Enter) to edit, right-click for a context menu, and press Delete
+  to remove the selected record.
+- **Forms** — required values, whole numbers, amounts, dates (`YYYY-MM-DD`), and
+  email addresses are validated inline. Date fields have a **Today** button.
+  Press `Ctrl+Enter` to save or `Esc` to cancel.
+- **Shortcuts** — `Ctrl+F` focuses search, `F5` refreshes the current section,
+  `Ctrl+N` adds a record, and `Ctrl+E` edits the selected record.
+- **Status colors** — repair and payment rows are tinted by status so open,
+  waiting, completed, cancelled, paid, pending, failed, and refunded records are
+  easy to scan.
 
-Supplier and repair windows include **Manage Modules**. Add/remove actions are
+Deleting a record shows how many related rows will also be removed. The schema
+uses `ON DELETE CASCADE`, so deleting a customer also removes that customer's
+devices, repairs, payments, and repair-module links. The confirmation dialog
+lists the affected counts before anything is deleted.
+
+Supplier and repair sections include **Manage Modules**. Add/remove actions are
 saved immediately to the appropriate junction table; they do not create or
 delete the module records themselves.
 
@@ -129,8 +156,13 @@ intended production database runs locally on Windows.
 
 ## Database design
 
-Primary keys are UUID strings generated by the application. Foreign keys
-prevent orphaned records, and deletes do not cascade. The schema includes
-unique customer phone, repair shop name/email, and supplier email/phone
-constraints. Monetary amounts use `DECIMAL(10,2)`, dates use `DATE`, and
-relationship tables have composite primary keys.
+Primary keys are UUID strings generated by the application. Foreign keys use
+`ON DELETE CASCADE` and `ON UPDATE CASCADE`, so related rows are kept consistent
+when a parent record is removed or re-keyed. The schema includes unique customer
+phone, repair shop name/email, and supplier email/phone constraints. Monetary
+amounts use `DECIMAL(10,2)`, dates use `DATE`, and relationship tables have
+composite primary keys.
+
+All application queries are written in SQL Server T-SQL: `TOP`, `CONCAT`,
+`LEFT`, `COALESCE`, `DATE` conversion with style `23`, and `?` parameter markers
+executed through `pyodbc`.
