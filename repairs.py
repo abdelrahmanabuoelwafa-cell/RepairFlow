@@ -1,5 +1,6 @@
 """Repair management and repair-module relationships."""
 
+import queries
 from ui_common import open_entity_window
 
 
@@ -9,28 +10,7 @@ CONFIG = {
     "plural": "repairs",
     "table": "REPAIRS",
     "id_column": "REPAIR_ID",
-    "query": """
-        SELECT r.REPAIR_ID,
-               c.NAME AS CUSTOMER_NAME,
-               CONCAT(d.BRAND, ' ', d.MODEL_NUM) AS DEVICE_NAME,
-               s.NAME AS SHOP_NAME,
-               r.DATE_IN, r.DATE_OUT, r.STATUS, r.REPAIR_COST,
-               CASE
-                   WHEN r.REPAIR_COST - COALESCE(p.PAID_TOTAL, 0) < 0 THEN 0
-                   ELSE r.REPAIR_COST - COALESCE(p.PAID_TOTAL, 0)
-               END AS REMAINING
-        FROM REPAIRS AS r
-        JOIN DEVICE AS d ON d.DEVICE_ID = r.DEVICE_ID
-        JOIN CUSTOMER AS c ON c.CUSTOMER_ID = d.CUSTOMER_ID
-        JOIN REPAIR_SHOP AS s ON s.REPAIR_SHOP_ID = r.REPAIR_SHOP_ID
-        LEFT JOIN (
-            SELECT REPAIR_ID, SUM(AMOUNT) AS PAID_TOTAL
-            FROM PAYMENT
-            WHERE STATUS = 'Paid'
-            GROUP BY REPAIR_ID
-        ) AS p ON p.REPAIR_ID = r.REPAIR_ID
-        ORDER BY r.DATE_IN DESC, c.NAME
-    """,
+    "query": queries.REPAIRS_LIST_QUERY,
     "display_columns": [
         ("CUSTOMER_NAME", "Customer"),
         ("DEVICE_NAME", "Device"),
@@ -70,25 +50,13 @@ CONFIG = {
             "name": "DEVICE_ID",
             "label": "Device",
             "type": "choice",
-            "options_query": """
-                SELECT d.DEVICE_ID AS value,
-                       CONCAT(c.NAME, '  ·  ', d.BRAND, ' ', d.MODEL_NUM,
-                              '  (', LEFT(d.DEVICE_ID, 8), ')') AS label
-                FROM DEVICE AS d
-                JOIN CUSTOMER AS c ON c.CUSTOMER_ID = d.CUSTOMER_ID
-                ORDER BY c.NAME, d.BRAND, d.MODEL_NUM
-            """,
+            "options_query": queries.REPAIR_DEVICE_OPTIONS_QUERY,
         },
         {
             "name": "REPAIR_SHOP_ID",
             "label": "Repair shop",
             "type": "choice",
-            "options_query": """
-                SELECT REPAIR_SHOP_ID AS value,
-                       CONCAT(NAME, '  ·  ', LOCATION,
-                              '  (', LEFT(REPAIR_SHOP_ID, 8), ')') AS label
-                FROM REPAIR_SHOP ORDER BY NAME
-            """,
+            "options_query": queries.REPAIR_SHOP_OPTIONS_QUERY,
         },
         {"name": "DATE_IN", "label": "Date in (YYYY-MM-DD)", "type": "date"},
         {
@@ -117,14 +85,8 @@ CONFIG = {
         "entity_column": "REPAIR_ID",
     },
     "dependents": [
-        {
-            "label": "payment(s)",
-            "query": "SELECT COUNT(*) AS cnt FROM PAYMENT WHERE REPAIR_ID = ?",
-        },
-        {
-            "label": "module association(s)",
-            "query": "SELECT COUNT(*) AS cnt FROM REPAIR_MODULE WHERE REPAIR_ID = ?",
-        },
+        {"label": "payment(s)", "query": queries.REPAIR_PAYMENT_COUNT_QUERY},
+        {"label": "module association(s)", "query": queries.REPAIR_MODULE_COUNT_QUERY},
     ],
 }
 

@@ -1,5 +1,6 @@
 """Repair shop management window."""
 
+import queries
 from ui_common import open_entity_window
 
 
@@ -9,10 +10,7 @@ CONFIG = {
     "plural": "repair shops",
     "table": "REPAIR_SHOP",
     "id_column": "REPAIR_SHOP_ID",
-    "query": """
-        SELECT REPAIR_SHOP_ID, NAME, STAFF_COUNT, EMAIL, LOCATION
-        FROM REPAIR_SHOP ORDER BY NAME
-    """,
+    "query": queries.REPAIR_SHOPS_LIST_QUERY,
     "display_columns": [
         ("NAME", "Name"),
         ("STAFF_COUNT", "Staff count"),
@@ -32,28 +30,9 @@ CONFIG = {
         {"name": "LOCATION", "label": "Location", "max_length": 300},
     ],
     "dependents": [
-        {
-            "label": "repair(s)",
-            "query": "SELECT COUNT(*) AS cnt FROM REPAIRS WHERE REPAIR_SHOP_ID = ?",
-        },
-        {
-            "label": "payment(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM PAYMENT AS p
-                JOIN REPAIRS AS r ON r.REPAIR_ID = p.REPAIR_ID
-                WHERE r.REPAIR_SHOP_ID = ?
-            """,
-        },
-        {
-            "label": "repair-module link(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM REPAIR_MODULE AS rm
-                JOIN REPAIRS AS r ON r.REPAIR_ID = rm.REPAIR_ID
-                WHERE r.REPAIR_SHOP_ID = ?
-            """,
-        },
+        {"label": "repair(s)", "query": queries.REPAIR_SHOP_REPAIR_COUNT_QUERY},
+        {"label": "payment(s)", "query": queries.REPAIR_SHOP_PAYMENT_COUNT_QUERY},
+        {"label": "repair-module link(s)", "query": queries.REPAIR_SHOP_REPAIR_MODULE_COUNT_QUERY},
     ],
 }
 

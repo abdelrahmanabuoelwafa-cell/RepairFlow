@@ -1,5 +1,6 @@
 """Device management window."""
 
+import queries
 from ui_common import open_entity_window
 
 
@@ -9,11 +10,7 @@ CONFIG = {
     "plural": "devices",
     "table": "DEVICE",
     "id_column": "DEVICE_ID",
-    "query": """
-        SELECT d.DEVICE_ID, c.NAME AS CUSTOMER_NAME, d.CATEGORY, d.BRAND, d.MODEL_NUM
-        FROM DEVICE AS d JOIN CUSTOMER AS c ON c.CUSTOMER_ID = d.CUSTOMER_ID
-        ORDER BY c.NAME, d.BRAND, d.MODEL_NUM
-    """,
+    "query": queries.DEVICES_LIST_QUERY,
     "display_columns": [
         ("CUSTOMER_NAME", "Customer"),
         ("CATEGORY", "Category"),
@@ -31,39 +28,16 @@ CONFIG = {
             "name": "CUSTOMER_ID",
             "label": "Customer",
             "type": "choice",
-            "options_query": """
-                SELECT CUSTOMER_ID AS value,
-                       CONCAT(NAME, '  ·  ', PHONE) AS label
-                FROM CUSTOMER ORDER BY NAME
-            """,
+            "options_query": queries.DEVICE_CUSTOMER_OPTIONS_QUERY,
         },
         {"name": "CATEGORY", "label": "Category", "max_length": 100},
         {"name": "BRAND", "label": "Brand", "max_length": 100},
         {"name": "MODEL_NUM", "label": "Model number", "max_length": 100},
     ],
     "dependents": [
-        {
-            "label": "repair(s)",
-            "query": "SELECT COUNT(*) AS cnt FROM REPAIRS WHERE DEVICE_ID = ?",
-        },
-        {
-            "label": "payment(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM PAYMENT AS p
-                JOIN REPAIRS AS r ON r.REPAIR_ID = p.REPAIR_ID
-                WHERE r.DEVICE_ID = ?
-            """,
-        },
-        {
-            "label": "repair-module link(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM REPAIR_MODULE AS rm
-                JOIN REPAIRS AS r ON r.REPAIR_ID = rm.REPAIR_ID
-                WHERE r.DEVICE_ID = ?
-            """,
-        },
+        {"label": "repair(s)", "query": queries.DEVICE_REPAIR_COUNT_QUERY},
+        {"label": "payment(s)", "query": queries.DEVICE_PAYMENT_COUNT_QUERY},
+        {"label": "repair-module link(s)", "query": queries.DEVICE_REPAIR_MODULE_COUNT_QUERY},
     ],
 }
 

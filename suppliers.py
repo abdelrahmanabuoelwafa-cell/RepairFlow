@@ -1,5 +1,6 @@
 """Module supplier management and supplier-module relationships."""
 
+import queries
 from ui_common import open_entity_window
 
 
@@ -9,10 +10,7 @@ CONFIG = {
     "plural": "module suppliers",
     "table": "MODULE_SUPPLIERS",
     "id_column": "SUPPLIER_ID",
-    "query": """
-        SELECT SUPPLIER_ID, NAME, EMAIL, PHONE, LOCATION
-        FROM MODULE_SUPPLIERS ORDER BY NAME
-    """,
+    "query": queries.SUPPLIERS_LIST_QUERY,
     "display_columns": [
         ("NAME", "Name"),
         ("EMAIL", "Email"),
@@ -37,14 +35,7 @@ CONFIG = {
         "entity_column": "SUPPLIER_ID",
     },
     "dependents": [
-        {
-            "label": "module association(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM SUPPLIER_MODULE
-                WHERE SUPPLIER_ID = ?
-            """,
-        },
+        {"label": "module association(s)", "query": queries.SUPPLIER_MODULE_COUNT_QUERY},
     ],
 }
 

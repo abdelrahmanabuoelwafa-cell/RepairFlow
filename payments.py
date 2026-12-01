@@ -1,5 +1,6 @@
 """Payment management window."""
 
+import queries
 from ui_common import open_entity_window
 
 
@@ -9,17 +10,7 @@ CONFIG = {
     "plural": "payments",
     "table": "PAYMENT",
     "id_column": "PAYMENT_ID",
-    "query": """
-        SELECT p.PAYMENT_ID,
-               c.NAME AS CUSTOMER_NAME,
-               CONCAT(d.BRAND, ' ', d.MODEL_NUM) AS DEVICE_NAME,
-               p.AMOUNT, p.PAYMENT_TYPE, p.STATUS, p.PAYMENT_DATE
-        FROM PAYMENT AS p
-        JOIN REPAIRS AS r ON r.REPAIR_ID = p.REPAIR_ID
-        JOIN DEVICE AS d ON d.DEVICE_ID = r.DEVICE_ID
-        JOIN CUSTOMER AS c ON c.CUSTOMER_ID = d.CUSTOMER_ID
-        ORDER BY p.PAYMENT_DATE DESC, c.NAME
-    """,
+    "query": queries.PAYMENTS_LIST_QUERY,
     "display_columns": [
         ("CUSTOMER_NAME", "Customer"),
         ("DEVICE_NAME", "Device"),
@@ -52,16 +43,7 @@ CONFIG = {
             "name": "REPAIR_ID",
             "label": "Repair",
             "type": "choice",
-            "options_query": """
-                SELECT r.REPAIR_ID AS value,
-                       CONCAT(c.NAME, '  ·  ', d.BRAND, ' ', d.MODEL_NUM,
-                              '  ·  ', CONVERT(varchar(10), r.DATE_IN, 23),
-                              '  (', LEFT(r.REPAIR_ID, 8), ')') AS label
-                FROM REPAIRS AS r
-                JOIN DEVICE AS d ON d.DEVICE_ID = r.DEVICE_ID
-                JOIN CUSTOMER AS c ON c.CUSTOMER_ID = d.CUSTOMER_ID
-                ORDER BY r.DATE_IN DESC, c.NAME
-            """,
+            "options_query": queries.PAYMENT_REPAIR_OPTIONS_QUERY,
         },
         {"name": "AMOUNT", "label": "Amount (EGP)", "type": "decimal"},
         {

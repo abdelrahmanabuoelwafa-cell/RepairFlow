@@ -1,5 +1,6 @@
 """Module management window."""
 
+import queries
 from ui_common import open_entity_window
 
 
@@ -9,10 +10,7 @@ CONFIG = {
     "plural": "modules",
     "table": "MODULE",
     "id_column": "MODULE_ID",
-    "query": """
-        SELECT MODULE_ID, MANUFACTURER, MODULE_NUMBER, NAME, CATEGORY, QUANTITY
-        FROM MODULE ORDER BY NAME, MODULE_NUMBER
-    """,
+    "query": queries.MODULES_LIST_QUERY,
     "display_columns": [
         ("MANUFACTURER", "Manufacturer"),
         ("MODULE_NUMBER", "Module number"),
@@ -36,14 +34,8 @@ CONFIG = {
         {"name": "QUANTITY", "label": "Quantity", "type": "integer"},
     ],
     "dependents": [
-        {
-            "label": "supplier association(s)",
-            "query": "SELECT COUNT(*) AS cnt FROM SUPPLIER_MODULE WHERE MODULE_ID = ?",
-        },
-        {
-            "label": "repair association(s)",
-            "query": "SELECT COUNT(*) AS cnt FROM REPAIR_MODULE WHERE MODULE_ID = ?",
-        },
+        {"label": "supplier association(s)", "query": queries.MODULE_SUPPLIER_COUNT_QUERY},
+        {"label": "repair association(s)", "query": queries.MODULE_REPAIR_COUNT_QUERY},
     ],
 }
 

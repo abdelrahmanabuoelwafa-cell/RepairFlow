@@ -14,6 +14,7 @@ from tkinter import messagebox, ttk
 from uuid import uuid4
 
 import database
+import queries
 
 APP_NAME = "RepairFlow"
 CURRENCY_CODE = "EGP"
@@ -903,7 +904,7 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             return
         try:
             database.execute(
-                f"DELETE FROM {config['table']} WHERE {config['id_column']} = ?",
+                queries.delete_record_query(config["table"], config["id_column"]),
                 (record_id,),
             )
         except database.DatabaseError as error:
@@ -1159,18 +1160,7 @@ def _attach_placeholder(entry, hint):
 def _fetch_repair_payment_summary(repair_id, exclude_payment_id=None):
     """Return (repair_cost, paid_total, remaining) for a repair record."""
     row = database.fetch_one(
-        """
-        SELECT r.REPAIR_COST,
-               COALESCE((
-                   SELECT SUM(p.AMOUNT)
-                   FROM PAYMENT AS p
-                   WHERE p.REPAIR_ID = r.REPAIR_ID
-                     AND p.STATUS = 'Paid'
-                     AND (? IS NULL OR p.PAYMENT_ID <> ?)
-               ), 0) AS PAID_TOTAL
-        FROM REPAIRS AS r
-        WHERE r.REPAIR_ID = ?
-        """,
+        queries.REPAIR_PAYMENT_SUMMARY_QUERY,
         (exclude_payment_id, exclude_payment_id, repair_id),
     )
     if row is None:
@@ -1731,27 +1721,12 @@ def open_relationship_window(parent, config, entity_id):
     associated_items = []
 
     def refresh():
-        available_query = f"""
-            SELECT m.MODULE_ID AS value,
-                   CONCAT(m.NAME, '  ·  ', m.MODULE_NUMBER, '  ·  ', m.MANUFACTURER,
-                          '  (', LEFT(m.MODULE_ID, 8), ')') AS label
-            FROM MODULE AS m
-            WHERE NOT EXISTS (
-                SELECT 1 FROM {config['junction']} AS j
-                WHERE j.{config['entity_column']} = ?
-                  AND j.MODULE_ID = m.MODULE_ID
-            )
-            ORDER BY m.NAME, m.MODULE_NUMBER
-        """
-        associated_query = f"""
-            SELECT m.MODULE_ID AS value,
-                   CONCAT(m.NAME, '  ·  ', m.MODULE_NUMBER, '  ·  ', m.MANUFACTURER,
-                          '  (', LEFT(m.MODULE_ID, 8), ')') AS label
-            FROM MODULE AS m
-            JOIN {config['junction']} AS j ON j.MODULE_ID = m.MODULE_ID
-            WHERE j.{config['entity_column']} = ?
-            ORDER BY m.NAME, m.MODULE_NUMBER
-        """
+        available_query = queries.available_modules_query(
+            config["junction"], config["entity_column"]
+        )
+        associated_query = queries.associated_modules_query(
+            config["junction"], config["entity_column"]
+        )
         try:
             available_rows, associated_rows = database.fetch_many(
                 [
@@ -1783,8 +1758,9 @@ def open_relationship_window(parent, config, entity_id):
             return "break"
         try:
             database.execute(
-                f"INSERT INTO {config['junction']} "
-                f"({config['entity_column']}, MODULE_ID) VALUES (?, ?)",
+                queries.insert_relationship_query(
+                    config["junction"], config["entity_column"]
+                ),
                 (entity_id, available_items[selection[0]]["value"]),
             )
             refresh()
@@ -1808,8 +1784,9 @@ def open_relationship_window(parent, config, entity_id):
             return "break"
         try:
             database.execute(
-                f"DELETE FROM {config['junction']} "
-                f"WHERE {config['entity_column']} = ? AND MODULE_ID = ?",
+                queries.delete_relationship_query(
+                    config["junction"], config["entity_column"]
+                ),
                 (entity_id, associated_items[selection[0]]["value"]),
             )
             refresh()

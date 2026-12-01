@@ -9,6 +9,7 @@ import database
 import devices
 import modules
 import payments
+import queries
 import repair_shops
 import repairs
 import suppliers
@@ -47,62 +48,6 @@ STATUS_SHORT = {
     "Waiting for Parts": "Waiting parts",
 }
 
-DASHBOARD_STATS_QUERY = """
-    SELECT
-        (SELECT COUNT(*) FROM CUSTOMER) AS CUSTOMERS,
-        (SELECT COUNT(*) FROM DEVICE) AS DEVICES,
-        (SELECT COUNT(*) FROM REPAIRS
-         WHERE STATUS NOT IN ('Completed', 'Cancelled')) AS ACTIVE_REPAIRS,
-        (SELECT COALESCE(SUM(AMOUNT), 0) FROM PAYMENT
-         WHERE STATUS = 'Paid') AS REVENUE
-"""
-
-PIPELINE_QUERY = """
-    SELECT STATUS, COUNT(*) AS CNT
-    FROM REPAIRS
-    GROUP BY STATUS
-"""
-
-RECENT_REPAIRS_QUERY = """
-    SELECT TOP 5
-           r.REPAIR_ID,
-           c.NAME AS CUSTOMER_NAME,
-           CONCAT(d.BRAND, ' ', d.MODEL_NUM) AS DEVICE_NAME,
-           s.NAME AS SHOP_NAME,
-           r.STATUS,
-           r.DATE_IN
-    FROM REPAIRS AS r
-    JOIN DEVICE AS d ON d.DEVICE_ID = r.DEVICE_ID
-    JOIN CUSTOMER AS c ON c.CUSTOMER_ID = d.CUSTOMER_ID
-    JOIN REPAIR_SHOP AS s ON s.REPAIR_SHOP_ID = r.REPAIR_SHOP_ID
-    ORDER BY r.DATE_IN DESC, r.REPAIR_ID DESC
-"""
-
-CUSTOMER_BALANCES_QUERY = """
-    SELECT TOP 6
-           c.CUSTOMER_ID,
-           c.NAME,
-           c.PHONE,
-           COALESCE(SUM(r.REPAIR_COST), 0) AS TOTAL_COST,
-           COALESCE(SUM(p.PAID_TOTAL), 0) AS TOTAL_PAID,
-           CASE
-               WHEN COALESCE(SUM(r.REPAIR_COST), 0) - COALESCE(SUM(p.PAID_TOTAL), 0) < 0 THEN 0
-               ELSE COALESCE(SUM(r.REPAIR_COST), 0) - COALESCE(SUM(p.PAID_TOTAL), 0)
-           END AS REMAINING
-    FROM CUSTOMER AS c
-    JOIN DEVICE AS d ON d.CUSTOMER_ID = c.CUSTOMER_ID
-    JOIN REPAIRS AS r ON r.DEVICE_ID = d.DEVICE_ID
-    LEFT JOIN (
-        SELECT REPAIR_ID, SUM(AMOUNT) AS PAID_TOTAL
-        FROM PAYMENT
-        WHERE STATUS = 'Paid'
-        GROUP BY REPAIR_ID
-    ) AS p ON p.REPAIR_ID = r.REPAIR_ID
-    GROUP BY c.CUSTOMER_ID, c.NAME, c.PHONE
-    HAVING COALESCE(SUM(r.REPAIR_COST), 0) - COALESCE(SUM(p.PAID_TOTAL), 0) > 0
-    ORDER BY REMAINING DESC, c.NAME
-"""
-
 
 def _fetch_dashboard_stats():
     """Fetch live summary metrics in a single connection."""
@@ -120,10 +65,10 @@ def _fetch_dashboard_stats():
     try:
         stat_rows, pipeline_rows, recent_rows, balance_rows = database.fetch_many(
             [
-                (DASHBOARD_STATS_QUERY, ()),
-                (PIPELINE_QUERY, ()),
-                (RECENT_REPAIRS_QUERY, ()),
-                (CUSTOMER_BALANCES_QUERY, ()),
+                (queries.DASHBOARD_STATS_QUERY, ()),
+                (queries.PIPELINE_QUERY, ()),
+                (queries.RECENT_REPAIRS_QUERY, ()),
+                (queries.CUSTOMER_BALANCES_QUERY, ()),
             ]
         )
     except database.DatabaseError:

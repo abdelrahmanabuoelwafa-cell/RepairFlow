@@ -1,5 +1,6 @@
 """Customer management window."""
 
+import queries
 from ui_common import open_entity_window
 
 
@@ -9,7 +10,7 @@ CONFIG = {
     "plural": "customers",
     "table": "CUSTOMER",
     "id_column": "CUSTOMER_ID",
-    "query": "SELECT CUSTOMER_ID, NAME, PHONE, ADDRESS FROM CUSTOMER ORDER BY NAME",
+    "query": queries.CUSTOMERS_LIST_QUERY,
     "display_columns": [
         ("NAME", "Name"),
         ("PHONE", "Phone"),
@@ -22,39 +23,10 @@ CONFIG = {
         {"name": "ADDRESS", "label": "Address", "max_length": 300},
     ],
     "dependents": [
-        {
-            "label": "device(s)",
-            "query": "SELECT COUNT(*) AS cnt FROM DEVICE WHERE CUSTOMER_ID = ?",
-        },
-        {
-            "label": "repair(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM REPAIRS AS r
-                JOIN DEVICE AS d ON d.DEVICE_ID = r.DEVICE_ID
-                WHERE d.CUSTOMER_ID = ?
-            """,
-        },
-        {
-            "label": "payment(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM PAYMENT AS p
-                JOIN REPAIRS AS r ON r.REPAIR_ID = p.REPAIR_ID
-                JOIN DEVICE AS d ON d.DEVICE_ID = r.DEVICE_ID
-                WHERE d.CUSTOMER_ID = ?
-            """,
-        },
-        {
-            "label": "repair-module link(s)",
-            "query": """
-                SELECT COUNT(*) AS cnt
-                FROM REPAIR_MODULE AS rm
-                JOIN REPAIRS AS r ON r.REPAIR_ID = rm.REPAIR_ID
-                JOIN DEVICE AS d ON d.DEVICE_ID = r.DEVICE_ID
-                WHERE d.CUSTOMER_ID = ?
-            """,
-        },
+        {"label": "device(s)", "query": queries.CUSTOMER_DEVICE_COUNT_QUERY},
+        {"label": "repair(s)", "query": queries.CUSTOMER_REPAIR_COUNT_QUERY},
+        {"label": "payment(s)", "query": queries.CUSTOMER_PAYMENT_COUNT_QUERY},
+        {"label": "repair-module link(s)", "query": queries.CUSTOMER_REPAIR_MODULE_COUNT_QUERY},
     ],
 }
 
