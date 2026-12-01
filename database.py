@@ -213,3 +213,30 @@ def execute(query, parameters=()):
     finally:
         cursor.close()
         connection.close()
+
+
+def execute_transaction(statements, require_affected=()):
+    """Run multiple write statements atomically in a single transaction.
+
+    Each item is a (query, parameters) tuple. Returns the list of rowcounts.
+    If any index in ``require_affected`` affects 0 rows, rolls back and raises
+    DatabaseError.
+    """
+    connection = connect()
+    cursor = connection.cursor()
+    try:
+        counts = []
+        for index, (query, parameters) in enumerate(statements):
+            cursor.execute(query, parameters)
+            affected = cursor.rowcount
+            if index in require_affected and affected == 0:
+                raise DatabaseError("Insufficient stock for the selected module.")
+            counts.append(affected)
+        connection.commit()
+        return counts
+    except Exception as error:
+        connection.rollback()
+        _raise_database_error(error)
+    finally:
+        cursor.close()
+        connection.close()

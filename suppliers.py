@@ -34,6 +34,7 @@ CONFIG = {
         "junction": "SUPPLIER_MODULE",
         "entity_column": "SUPPLIER_ID",
     },
+    "shipment": True,
     "dependents": [
         {"label": "module association(s)", "query": queries.SUPPLIER_MODULE_COUNT_QUERY},
     ],

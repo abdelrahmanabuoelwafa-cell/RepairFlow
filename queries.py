@@ -344,32 +344,69 @@ def delete_record_query(table, id_column):
 
 
 def available_modules_query(junction_table, entity_column):
-    """Fetch modules NOT yet linked in a junction table (SUPPLIER_MODULE / REPAIR_MODULE)."""
+    """Fetch modules NOT yet linked in a junction table, including stock quantity."""
     return f"""
         SELECT m.MODULE_ID AS value,
-               CONCAT(m.NAME, ' - ', m.MODULE_NUMBER, ' (', LEFT(m.MODULE_ID, 8), ')')
-                   AS label
+               m.QUANTITY AS quantity,
+               CONCAT(m.NAME, '  ·  ', m.MODULE_NUMBER, '  ·  ', m.MANUFACTURER,
+                      '  [Qty: ', m.QUANTITY, ']') AS label
         FROM MODULE AS m
         WHERE NOT EXISTS (
             SELECT 1 FROM {junction_table} AS j
             WHERE j.{entity_column} = ?
               AND j.MODULE_ID = m.MODULE_ID
         )
-        ORDER BY m.NAME
+        ORDER BY m.NAME, m.MODULE_NUMBER
     """
 
 
 def associated_modules_query(junction_table, entity_column):
-    """Fetch modules ALREADY linked in a junction table (SUPPLIER_MODULE / REPAIR_MODULE)."""
+    """Fetch modules ALREADY linked in a junction table, including stock quantity."""
     return f"""
         SELECT m.MODULE_ID AS value,
-               CONCAT(m.NAME, ' - ', m.MODULE_NUMBER, ' (', LEFT(m.MODULE_ID, 8), ')')
-                   AS label
+               m.QUANTITY AS quantity,
+               CONCAT(m.NAME, '  ·  ', m.MODULE_NUMBER, '  ·  ', m.MANUFACTURER,
+                      '  [Qty: ', m.QUANTITY, ']') AS label
         FROM MODULE AS m
         JOIN {junction_table} AS j ON j.MODULE_ID = m.MODULE_ID
         WHERE j.{entity_column} = ?
-        ORDER BY m.NAME
+        ORDER BY m.NAME, m.MODULE_NUMBER
     """
+
+
+# Decrement module stock safely only when sufficient quantity is available.
+DECREMENT_MODULE_QUANTITY_QUERY = """
+    UPDATE MODULE
+    SET QUANTITY = QUANTITY - ?
+    WHERE MODULE_ID = ? AND QUANTITY >= ?
+"""
+
+# Increment module stock when receiving a supplier shipment or removing from a repair.
+INCREMENT_MODULE_QUANTITY_QUERY = """
+    UPDATE MODULE
+    SET QUANTITY = QUANTITY + ?
+    WHERE MODULE_ID = ?
+"""
+
+# Fetch all registered modules with stock for the supplier shipment dropdown.
+SHIPMENT_MODULE_OPTIONS_QUERY = """
+    SELECT MODULE_ID AS value,
+           QUANTITY AS quantity,
+           CONCAT(NAME, '  ·  ', MODULE_NUMBER, '  ·  ', MANUFACTURER,
+                  '  [Stock: ', QUANTITY, ']') AS label
+    FROM MODULE
+    ORDER BY NAME, MODULE_NUMBER
+"""
+
+# Fetch all registered modules with stock for the New Repair form dropdown.
+REPAIR_MODULE_OPTIONS_QUERY = SHIPMENT_MODULE_OPTIONS_QUERY
+
+# Check whether a supplier-module link already exists before ordering a shipment.
+SUPPLIER_MODULE_EXISTS_QUERY = """
+    SELECT 1 AS exists_flag
+    FROM SUPPLIER_MODULE
+    WHERE SUPPLIER_ID = ? AND MODULE_ID = ?
+"""
 
 
 def insert_relationship_query(junction_table, entity_column):

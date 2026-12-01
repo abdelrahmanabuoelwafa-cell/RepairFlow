@@ -132,8 +132,12 @@ def apply_theme(root):
     )
     style.map(
         "TButton",
-        background=[("active", PALETTE["secondary_hover"]), ("pressed", PALETTE["secondary_hover"])],
-        foreground=[("active", PALETTE["text"])],
+        background=[
+            ("disabled", PALETTE["surface_alt"]),
+            ("active", PALETTE["secondary_hover"]),
+            ("pressed", PALETTE["secondary_hover"]),
+        ],
+        foreground=[("disabled", PALETTE["muted"]), ("active", PALETTE["text"])],
     )
 
     style.configure(
@@ -146,8 +150,12 @@ def apply_theme(root):
     )
     style.map(
         "Primary.TButton",
-        background=[("active", PALETTE["primary_hover"]), ("pressed", PALETTE["primary_hover"])],
-        foreground=[("active", "#FFFFFF")],
+        background=[
+            ("disabled", PALETTE["border_strong"]),
+            ("active", PALETTE["primary_hover"]),
+            ("pressed", PALETTE["primary_hover"]),
+        ],
+        foreground=[("disabled", "#FFFFFF"), ("active", "#FFFFFF")],
     )
 
     style.configure(
@@ -161,8 +169,16 @@ def apply_theme(root):
     )
     style.map(
         "Danger.TButton",
-        background=[("active", PALETTE["danger"]), ("pressed", PALETTE["danger_hover"])],
-        foreground=[("active", "#FFFFFF"), ("pressed", "#FFFFFF")],
+        background=[
+            ("disabled", PALETTE["surface_alt"]),
+            ("active", PALETTE["danger"]),
+            ("pressed", PALETTE["danger_hover"]),
+        ],
+        foreground=[
+            ("disabled", PALETTE["muted"]),
+            ("active", "#FFFFFF"),
+            ("pressed", "#FFFFFF"),
+        ],
     )
 
     style.configure(
@@ -178,8 +194,12 @@ def apply_theme(root):
     )
     style.map(
         "Secondary.TButton",
-        background=[("active", PALETTE["secondary_hover"]), ("pressed", PALETTE["secondary_hover"])],
-        foreground=[("active", PALETTE["text"])],
+        background=[
+            ("disabled", PALETTE["surface_alt"]),
+            ("active", PALETTE["secondary_hover"]),
+            ("pressed", PALETTE["secondary_hover"]),
+        ],
+        foreground=[("disabled", PALETTE["muted"]), ("active", PALETTE["text"])],
     )
 
     style.configure(
@@ -988,7 +1008,17 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             ),
         )
         manage_button.pack(side="right")
-        action_buttons.append(manage_button)
+
+    if config.get("shipment"):
+        shipment_button = ttk.Button(
+            toolbar,
+            text="+  Order Shipment",
+            style="Secondary.TButton",
+            command=lambda: open_shipment_dialog(
+                root_win, selected_id(), on_saved=refresh
+            ),
+        )
+        shipment_button.pack(side="right", padx=(0, 8))
 
     update_action_state()
 
@@ -1363,6 +1393,32 @@ def open_record_form(parent, config, on_saved, record_id=None):
     )
 
     summary_row = len(fields)
+    repair_module_state = None
+    if config.get("table") == "REPAIRS" and not editing:
+        try:
+            module_rows = database.fetch_all(queries.REPAIR_MODULE_OPTIONS_QUERY)
+        except database.DatabaseError as error:
+            form.destroy()
+            messagebox.showerror("Database error", str(error), parent=parent)
+            return
+        ttk.Label(
+            card,
+            text="Module Needed (optional)",
+            style="FormLabel.TLabel",
+        ).grid(row=summary_row, column=0, sticky="w", padx=(0, 18), pady=8)
+        mod_labels = ["None (No module)"] + [str(m["label"]) for m in module_rows]
+        mod_combo = ttk.Combobox(card, values=mod_labels, state="readonly", width=40)
+        mod_combo.set(mod_labels[0])
+        mod_combo.grid(row=summary_row, column=1, sticky="ew", pady=8)
+        repair_module_state = {
+            "combo": mod_combo,
+            "map": {
+                str(m["label"]): (m["value"], int(m["quantity"]))
+                for m in module_rows
+            },
+        }
+        summary_row += 1
+
     if config.get("table") == "PAYMENT" and "REPAIR_ID" in widgets and "AMOUNT" in widgets:
         summary_var = tk.StringVar(
             value="Select a repair to view total cost, paid amount, and remaining balance."
@@ -1550,8 +1606,10 @@ def open_record_form(parent, config, on_saved, record_id=None):
                     f"UPDATE {config['table']} SET {assignments} "
                     f"WHERE {config['id_column']} = ?"
                 )
+                database.execute(query, parameters)
             else:
-                values = {config["id_column"]: str(uuid4()), **values}
+                new_id = str(uuid4())
+                values = {config["id_column"]: new_id, **values}
                 names = ", ".join(values)
                 parameter_marks = ", ".join("?" for _ in values)
                 parameters = tuple(values.values())
@@ -1559,7 +1617,33 @@ def open_record_form(parent, config, on_saved, record_id=None):
                     f"INSERT INTO {config['table']} ({names}) "
                     f"VALUES ({parameter_marks})"
                 )
-            database.execute(query, parameters)
+                selected_module = None
+                if repair_module_state is not None:
+                    chosen = repair_module_state["combo"].get().strip()
+                    selected_module = repair_module_state["map"].get(chosen)
+                if selected_module is not None:
+                    mod_id, mod_qty = selected_module
+                    if mod_qty < 1:
+                        last_widget = repair_module_state["combo"]
+                        raise ValueError(
+                            "Invalid: Selected module is out of stock (Qty: 0). "
+                            "Order a shipment from Module Suppliers first."
+                        )
+                    database.execute_transaction(
+                        [
+                            (queries.DECREMENT_MODULE_QUANTITY_QUERY, (1, mod_id, 1)),
+                            (query, parameters),
+                            (
+                                queries.insert_relationship_query(
+                                    "REPAIR_MODULE", "REPAIR_ID"
+                                ),
+                                (new_id, mod_id),
+                            ),
+                        ],
+                        require_affected=(0,),
+                    )
+                else:
+                    database.execute(query, parameters)
         except ValueError as error:
             error_var.set(str(error))
             if last_widget is not None:
@@ -1756,13 +1840,55 @@ def open_relationship_window(parent, config, entity_id):
                 "Selection required", "Select an available module.", parent=window
             )
             return "break"
-        try:
-            database.execute(
-                queries.insert_relationship_query(
-                    config["junction"], config["entity_column"]
-                ),
-                (entity_id, available_items[selection[0]]["value"]),
+        item = available_items[selection[0]]
+        module_id = item["value"]
+        is_repair = config["junction"] == "REPAIR_MODULE"
+        if is_repair and int(item.get("quantity") or 0) < 1:
+            messagebox.showerror(
+                "Invalid — Out of Stock",
+                "This module has 0 units in stock.\n"
+                "Order a shipment from a Module Supplier before assigning it to a repair.",
+                parent=window,
             )
+            return "break"
+        try:
+            if is_repair:
+                counts = database.execute_transaction(
+                    [
+                        (queries.DECREMENT_MODULE_QUANTITY_QUERY, (1, module_id, 1)),
+                        (
+                            queries.insert_relationship_query(
+                                config["junction"], config["entity_column"]
+                            ),
+                            (entity_id, module_id),
+                        ),
+                    ]
+                )
+                if counts[0] == 0:
+                    database.execute_transaction(
+                        [
+                            (
+                                queries.delete_relationship_query(
+                                    config["junction"], config["entity_column"]
+                                ),
+                                (entity_id, module_id),
+                            )
+                        ]
+                    )
+                    messagebox.showerror(
+                        "Invalid — Out of Stock",
+                        "Insufficient stock for this module.",
+                        parent=window,
+                    )
+                    refresh()
+                    return "break"
+            else:
+                database.execute(
+                    queries.insert_relationship_query(
+                        config["junction"], config["entity_column"]
+                    ),
+                    (entity_id, module_id),
+                )
             refresh()
         except database.DatabaseError as error:
             messagebox.showerror("Could not add module", str(error), parent=window)
@@ -1782,13 +1908,28 @@ def open_relationship_window(parent, config, entity_id):
             default="no",
         ):
             return "break"
+        item = associated_items[selection[0]]
+        module_id = item["value"]
         try:
-            database.execute(
-                queries.delete_relationship_query(
-                    config["junction"], config["entity_column"]
-                ),
-                (entity_id, associated_items[selection[0]]["value"]),
-            )
+            if config["junction"] == "REPAIR_MODULE":
+                database.execute_transaction(
+                    [
+                        (
+                            queries.delete_relationship_query(
+                                config["junction"], config["entity_column"]
+                            ),
+                            (entity_id, module_id),
+                        ),
+                        (queries.INCREMENT_MODULE_QUANTITY_QUERY, (1, module_id)),
+                    ]
+                )
+            else:
+                database.execute(
+                    queries.delete_relationship_query(
+                        config["junction"], config["entity_column"]
+                    ),
+                    (entity_id, module_id),
+                )
             refresh()
         except database.DatabaseError as error:
             messagebox.showerror("Could not remove module", str(error), parent=window)
@@ -1802,6 +1943,23 @@ def open_relationship_window(parent, config, entity_id):
     ttk.Button(
         mid_controls, text="<  Remove", style="Danger.TButton", command=remove
     ).pack(fill="x")
+    if config["junction"] == "SUPPLIER_MODULE":
+        def open_selected_shipment():
+            pre_id = None
+            if associated.curselection():
+                pre_id = associated_items[associated.curselection()[0]]["value"]
+            elif available.curselection():
+                pre_id = available_items[available.curselection()[0]]["value"]
+            open_shipment_dialog(
+                window, entity_id, on_saved=refresh, preselect_module_id=pre_id
+            )
+
+        ttk.Button(
+            mid_controls,
+            text="+ Order Shipment",
+            style="Secondary.TButton",
+            command=open_selected_shipment,
+        ).pack(fill="x", pady=(12, 0))
 
     footer = tk.Frame(body, bg=PALETTE["bg"])
     footer.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(16, 0))
@@ -1832,3 +1990,147 @@ def open_relationship_window(parent, config, entity_id):
 
     center_window(window, parent)
     refresh()
+
+
+def open_shipment_dialog(parent, supplier_id, on_saved=None, preselect_module_id=None):
+    """Order a module shipment from a supplier and increment MODULE.QUANTITY."""
+    if supplier_id is None:
+        return
+
+    try:
+        modules_list = database.fetch_all(queries.SHIPMENT_MODULE_OPTIONS_QUERY)
+    except database.DatabaseError as error:
+        messagebox.showerror("Database error", str(error), parent=parent)
+        return
+
+    if not modules_list:
+        messagebox.showwarning(
+            "No modules available",
+            "No modules are registered in the database yet. Add a module first.",
+            parent=parent,
+        )
+        return
+
+    dialog = tk.Toplevel(parent)
+    dialog.title("Order Module Shipment")
+    dialog.configure(bg=PALETTE["bg"])
+    dialog.resizable(False, False)
+    dialog.transient(parent)
+    dialog.grab_set()
+
+    header = ttk.Frame(dialog, style="Header.TFrame", padding=(22, 16))
+    header.pack(fill="x")
+    ttk.Label(header, text="Order Module Shipment", style="HeaderTitle.TLabel").pack(
+        anchor="w"
+    )
+    ttk.Label(
+        header,
+        text="Select a module type and enter the shipment quantity to add to stock.",
+        style="HeaderSub.TLabel",
+        padding=(0, 2, 0, 0),
+    ).pack(anchor="w")
+
+    card_border = tk.Frame(
+        dialog,
+        bg=PALETTE["surface"],
+        highlightbackground=PALETTE["border"],
+        highlightthickness=1,
+    )
+    card_border.pack(fill="both", expand=True, padx=18, pady=18)
+
+    card = ttk.Frame(card_border, style="Card.TFrame", padding=22)
+    card.pack(fill="both", expand=True)
+
+    labels = [str(m["label"]) for m in modules_list]
+    module_map = {str(m["label"]): m["value"] for m in modules_list}
+
+    ttk.Label(card, text="Module Type *", style="FormLabel.TLabel").grid(
+        row=0, column=0, sticky="w", padx=(0, 18), pady=8
+    )
+    module_combo = ttk.Combobox(card, values=labels, state="readonly", width=44)
+    module_combo.grid(row=0, column=1, sticky="ew", pady=8)
+
+    if preselect_module_id:
+        match = next(
+            (m["label"] for m in modules_list if str(m["value"]) == str(preselect_module_id)),
+            None,
+        )
+        if match:
+            module_combo.set(match)
+    if not module_combo.get() and labels:
+        module_combo.set(labels[0])
+
+    ttk.Label(card, text="Shipment Quantity *", style="FormLabel.TLabel").grid(
+        row=1, column=0, sticky="w", padx=(0, 18), pady=8
+    )
+    qty_entry = ttk.Entry(card, width=47)
+    _attach_placeholder(qty_entry, "e.g. 10")
+    qty_entry.grid(row=1, column=1, sticky="ew", pady=8)
+
+    error_var = tk.StringVar(value="")
+    tk.Label(
+        card,
+        textvariable=error_var,
+        font=(FONT_FAMILY, 9),
+        bg=PALETTE["surface"],
+        fg=PALETTE["danger_text"],
+        anchor="w",
+    ).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+
+    def submit(_event=None):
+        error_var.set("")
+        selected_label = module_combo.get().strip()
+        module_id = module_map.get(selected_label)
+        if not module_id:
+            error_var.set("Select a module type.")
+            return
+        raw_qty = "" if getattr(qty_entry, "_hint_active", False) else qty_entry.get().strip()
+        try:
+            qty = int(raw_qty)
+            if qty <= 0:
+                raise ValueError
+        except ValueError:
+            error_var.set("Shipment quantity must be a whole number greater than 0.")
+            qty_entry.focus_set()
+            dialog.bell()
+            return
+
+        try:
+            linked = database.fetch_one(
+                queries.SUPPLIER_MODULE_EXISTS_QUERY, (supplier_id, module_id)
+            )
+            statements = []
+            if linked is None:
+                statements.append(
+                    (
+                        queries.insert_relationship_query("SUPPLIER_MODULE", "SUPPLIER_ID"),
+                        (supplier_id, module_id),
+                    )
+                )
+            statements.append((queries.INCREMENT_MODULE_QUANTITY_QUERY, (qty, module_id)))
+            database.execute_transaction(statements)
+        except database.DatabaseError as error:
+            error_var.set(str(error))
+            dialog.bell()
+            return
+
+        dialog.destroy()
+        if on_saved is not None:
+            on_saved()
+        show_toast(parent, f"Shipment received (+{qty} units added to stock).")
+
+    actions = ttk.Frame(card, style="Card.TFrame")
+    actions.grid(row=3, column=0, columnspan=2, pady=(16, 0), sticky="ew")
+    actions.columnconfigure(0, weight=1)
+    actions.columnconfigure(1, weight=1)
+    ttk.Button(
+        actions, text="Confirm Shipment", style="Primary.TButton", command=submit
+    ).grid(row=0, column=0, padx=(0, 6), sticky="ew")
+    ttk.Button(
+        actions, text="Cancel", style="Secondary.TButton", command=dialog.destroy
+    ).grid(row=0, column=1, padx=(6, 0), sticky="ew")
+
+    card.columnconfigure(1, weight=1)
+    dialog.bind("<Return>", submit)
+    dialog.bind("<Escape>", lambda _event: dialog.destroy())
+    center_window(dialog, parent)
