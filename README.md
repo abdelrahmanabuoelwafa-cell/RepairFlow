@@ -1,20 +1,37 @@
-# Repair Management
+# RepairFlow — Repair Management Workspace
 
-A beginner-friendly Tkinter desktop application for managing repair customers,
-devices, repair shops, module suppliers, modules, repairs, and payments. The
-application uses Microsoft SQL Server through `pyodbc`; SQL Server is required
-for database operations. Windows with a local SQL Server installation is the
-primary target.
+A polished desktop workspace for managing a repair center: customers, devices,
+repair shops, module suppliers, modules, repairs, and payments. Built with
+Python + Tkinter/ttk on top of Microsoft SQL Server through `pyodbc`.
 
 The app is a single-window workspace: a dark sidebar switches between a live
-**Dashboard** and the seven entity sections. The dashboard shows KPI cards, a
-repair-status pipeline, recent repairs, and quick links to every section.
+**Dashboard** and seven entity sections. The dashboard combines a gradient hero,
+pastel KPI cards, a clickable module grid, a live repair pipeline, and tabbed
+recent-repairs / customer-balances panes. Every section is a full CRUD surface
+with live search, status filters, sorting, CSV export, inline validation, and
+relationship management.
+
+## Demo
+
+- `demo/repairflow_demo.mp4` — a 37-second walkthrough: dashboard, customer
+  balances, live search, status filtering, row selection, payments, modules, and
+  the Add Payment form.
+- `demo/screenshots/` — stills for the dashboard, balances, repairs, payments,
+  modules, customers, and the payment form.
+- `demo/linkedin_post.md` — the technical write-up (Arabic + English).
+- `demo/seed_demo.py` — idempotent sample dataset. After creating the schema,
+  run `python demo/seed_demo.py` to reproduce the dashboard numbers.
+
+The demo database contains realistic sample rows; the schema and queries are
+unchanged. `sql/create_database.sql` still creates an empty database.
 
 ## Project files
 
-- `main.py` — application shell, sidebar navigation, and live dashboard.
+- `main.py` — application shell, sidebar navigation, gradient dashboard, KPI
+  cards, repair pipeline, recent repairs / balances tabs, and quick actions.
 - `database.py` — SQL Server connection, query helpers, and friendly errors.
-- `ui_common.py` — shared theme, CRUD view, forms, validation, and relationship dialog.
+- `ui_common.py` — shared theme, gradient helpers, CRUD views, forms, validation,
+  status chips, CSV export, and relationship dialog.
 - `customers.py`, `devices.py`, `repair_shops.py`, `suppliers.py`, `modules.py`,
   `repairs.py`, `payments.py` — configuration and entry points for each section.
 - `sql/create_database.sql` — creates the database and all nine tables.
@@ -105,12 +122,16 @@ changes to **Offline**.
 
 ## Using the application
 
-- **Dashboard** — live customer, device, active-repair, and paid-revenue totals;
-  a repair pipeline by status; the five most recent repairs; and quick cards for
-  every section. **Refresh** reloads the metrics.
+- **Dashboard** — a gradient hero with live connection status and one-click
+  **+ Customer / + Repair / + Payment** actions; four clickable KPI cards
+  (customers, devices, active repairs, paid revenue); a clickable module grid;
+  a repair pipeline by status; and tabbed **Recent Repairs** / **Balances**
+  panes. Clicking a KPI, pipeline row, or activity row opens the matching
+  section with the right filter already applied. **Refresh** reloads the metrics.
 - **Sidebar** — switches between Dashboard, Customers, Devices, Repair Shops,
   Module Suppliers, Modules, Repairs, and Payments.
 - **Search** — filters the current table as you type; the `✕` button clears it.
+- **Status chips** — one-click filters on Repairs and Payments, with live counts.
 - **Sort** — click any column header to sort, and click again to reverse.
 - **Add / Edit / Delete / Refresh** — buttons above each table. Double-click a
   row (or press Enter) to edit, right-click for a context menu, and press Delete
@@ -153,6 +174,16 @@ authentication/network configuration must also be installed separately.
 `pyodbc`, the unixODBC runtime, and Microsoft's SQL Server ODBC Driver are
 separate requirements on Linux. Linux is a development convenience; the
 intended production database runs locally on Windows.
+
+## Tech stack
+
+- **Python 3.14** with **Tkinter + ttk**: canvas gradients, custom ttk styles,
+  Treeview tables, modal forms, and a responsive single-window layout.
+- **Microsoft SQL Server** with **T-SQL** and **`pyodbc`** (ODBC Driver 18).
+- UUID string primary keys, `DECIMAL(10,2)` money, `DATE` columns, and
+  `ON DELETE CASCADE` / `ON UPDATE CASCADE` foreign keys.
+- Python's built-in `csv` module for exports.
+- `mss` + `imageio-ffmpeg` are used only to record the demo (not runtime deps).
 
 ## Database design
 

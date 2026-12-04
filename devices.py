@@ -1,11 +1,13 @@
 """Device management window."""
 
 import queries
-from ui_common import open_entity_window
+from ui_common import PALETTE, open_entity_window
 
 
 CONFIG = {
     "title": "Devices",
+    "accent": PALETTE["purple"],
+    "icon": "DV",
     "singular": "device",
     "plural": "devices",
     "table": "DEVICE",

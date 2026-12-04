@@ -1,11 +1,13 @@
 """Repair shop management window."""
 
 import queries
-from ui_common import open_entity_window
+from ui_common import PALETTE, open_entity_window
 
 
 CONFIG = {
     "title": "Repair Shops",
+    "accent": PALETTE["success"],
+    "icon": "RS",
     "singular": "repair shop",
     "plural": "repair shops",
     "table": "REPAIR_SHOP",

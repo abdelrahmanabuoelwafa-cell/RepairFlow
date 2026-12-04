@@ -57,15 +57,80 @@ PALETTE = {
     "purple_soft": "#F5F3FF",
     "secondary": "#F1F5F9",
     "secondary_hover": "#E2E8F0",
-    "table_head_bg": "#F8FAFC",
-    "table_head_fg": "#475569",
-    "table_head_hover": "#F1F5F9",
+    "table_head_bg": "#EEF3F9",
+    "table_head_fg": "#334155",
+    "table_head_hover": "#E2E9F4",
     "row_alt": "#F8FAFC",
-    "select_bg": "#EFF6FF",
+    "select_bg": "#E0EDFF",
     "select_fg": "#1D4ED8",
+    "hero_top": "#0A1224",
+    "hero_bottom": "#1E3A8A",
+    "hero_glow": "#2563EB",
+    "hero_panel": "#0B1730",
+    "hero_panel_border": "#31508F",
+    "hero_title": "#FFFFFF",
+    "hero_sub": "#BFDBFE",
+    "hero_muted": "#7FA8E8",
+    "hero_accent": "#38BDF8",
+    "hero_accent_hover": "#7DD3FC",
 }
 
 FONT_FAMILY = "Segoe UI" if sys.platform == "win32" else "TkDefaultFont"
+
+
+def _hex_to_rgb(color):
+    """Convert a #RRGGBB color string into an (r, g, b) tuple."""
+    return tuple(int(color[index : index + 2], 16) for index in (1, 3, 5))
+
+
+def mix_colors(start, end, ratio):
+    """Blend two hex colors, where ratio 0 returns start and 1 returns end."""
+    ratio = min(max(ratio, 0.0), 1.0)
+    start_rgb = _hex_to_rgb(start)
+    end_rgb = _hex_to_rgb(end)
+    blended = tuple(
+        int(round(start_rgb[i] + (end_rgb[i] - start_rgb[i]) * ratio))
+        for i in range(3)
+    )
+    return "#%02X%02X%02X" % blended
+
+
+def paint_vertical_gradient(canvas, start, end, tag="bg"):
+    """Paint a smooth vertical gradient behind the canvas contents."""
+    width = canvas.winfo_width() or 1200
+    height = canvas.winfo_height() or 100
+    canvas.delete(tag)
+    for y in range(height):
+        ratio = y / (height - 1) if height > 1 else 0.0
+        canvas.create_rectangle(
+            0,
+            y,
+            width,
+            y + 1,
+            outline="",
+            fill=mix_colors(start, end, ratio),
+            tags=tag,
+        )
+    canvas.tag_lower(tag)
+
+
+def paint_horizontal_gradient(canvas, start, end, tag="bg"):
+    """Paint a smooth horizontal gradient inside a short accent strip."""
+    width = canvas.winfo_width() or 200
+    height = canvas.winfo_height() or 3
+    canvas.delete(tag)
+    for x in range(width):
+        ratio = x / (width - 1) if width > 1 else 0.0
+        canvas.create_rectangle(
+            x,
+            0,
+            x + 1,
+            height,
+            outline="",
+            fill=mix_colors(start, end, ratio),
+            tags=tag,
+        )
+    canvas.tag_lower(tag)
 
 
 def enable_dpi_awareness():
@@ -137,7 +202,7 @@ def apply_theme(root):
             ("active", PALETTE["secondary_hover"]),
             ("pressed", PALETTE["secondary_hover"]),
         ],
-        foreground=[("disabled", PALETTE["muted"]), ("active", PALETTE["text"])],
+        foreground=[("disabled", "#94A3B8"), ("active", PALETTE["text"])],
     )
 
     style.configure(
@@ -175,7 +240,7 @@ def apply_theme(root):
             ("pressed", PALETTE["danger_hover"]),
         ],
         foreground=[
-            ("disabled", PALETTE["muted"]),
+            ("disabled", "#94A3B8"),
             ("active", "#FFFFFF"),
             ("pressed", "#FFFFFF"),
         ],
@@ -199,7 +264,7 @@ def apply_theme(root):
             ("active", PALETTE["secondary_hover"]),
             ("pressed", PALETTE["secondary_hover"]),
         ],
-        foreground=[("disabled", PALETTE["muted"]), ("active", PALETTE["text"])],
+        foreground=[("disabled", "#94A3B8"), ("active", PALETTE["text"])],
     )
 
     style.configure(
@@ -217,6 +282,42 @@ def apply_theme(root):
         "Small.TButton",
         background=[("active", PALETTE["secondary_hover"])],
         foreground=[("active", PALETTE["text"])],
+    )
+
+    style.configure(
+        "Hero.TButton",
+        font=(FONT_FAMILY, 9, "bold"),
+        padding=(12, 7),
+        background="#FFFFFF",
+        foreground=PALETTE["text"],
+        bordercolor="#DCE6F5",
+        borderwidth=1,
+        relief="flat",
+        focusthickness=0,
+    )
+    style.map(
+        "Hero.TButton",
+        background=[("active", "#E8F0FF"), ("pressed", "#DCE8FF")],
+        foreground=[("active", PALETTE["primary_hover"])],
+    )
+
+    style.configure(
+        "Glow.TButton",
+        font=(FONT_FAMILY, 9, "bold"),
+        padding=(14, 7),
+        background=PALETTE["hero_accent"],
+        foreground="#08203F",
+        borderwidth=0,
+        relief="flat",
+        focusthickness=0,
+    )
+    style.map(
+        "Glow.TButton",
+        background=[
+            ("active", PALETTE["hero_accent_hover"]),
+            ("pressed", PALETTE["hero_accent_hover"]),
+        ],
+        foreground=[("active", "#08203F")],
     )
 
     style.configure(
@@ -284,7 +385,7 @@ def apply_theme(root):
     )
     style.configure(
         "Dashboard.Treeview",
-        rowheight=28,
+        rowheight=26,
         font=(FONT_FAMILY, 9),
     )
     style.configure(
@@ -362,21 +463,28 @@ def _format_cell(value, cell_format=None, is_status=False):
     return str(value)
 
 
-def _auto_fit_columns(tree, display_columns, records):
+def _auto_fit_columns(
+    tree, display_columns, records, column_formats=None, status_column=None
+):
     """Center and auto-fit Treeview column widths across the available table width."""
     body_font = tkfont.Font(family=FONT_FAMILY, size=10)
     head_font = tkfont.Font(family=FONT_FAMILY, size=10, weight="bold")
     sample = records[:100]
+    column_formats = column_formats or {}
 
     widths = []
     for name, label in display_columns:
-        max_px = head_font.measure(f"{label}  ▲") + 36
+        max_px = head_font.measure(f"{label}  ▲") + 28
         for record in sample:
-            text = "" if record[name] is None else str(record[name])
-            px = body_font.measure(text) + 34
+            text = _format_cell(
+                record[name],
+                column_formats.get(name),
+                is_status=(name == status_column),
+            )
+            px = body_font.measure(text) + 20
             if px > max_px:
                 max_px = px
-        widths.append(max(130, min(max_px, 340)))
+        widths.append(max(120, min(max_px, 340)))
 
     tree.update_idletasks()
     avail_width = max(tree.winfo_width() - 20, 760)
@@ -384,14 +492,6 @@ def _auto_fit_columns(tree, display_columns, records):
     if total_width < avail_width and widths:
         extra = (avail_width - total_width) // len(widths)
         widths = [w + extra for w in widths]
-    elif total_width > avail_width and widths:
-        scale = avail_width / total_width
-        widths = [max(100, int(width * scale)) for width in widths]
-        while sum(widths) > avail_width:
-            widest = max(range(len(widths)), key=lambda index: widths[index])
-            if widths[widest] <= 100:
-                break
-            widths[widest] -= 1
 
     for (name, _label), width in zip(display_columns, widths):
         tree.column(name, width=width, minwidth=100, stretch=True)
@@ -428,6 +528,9 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
     status_styles = config.get("status_styles", {})
     column_formats = config.get("column_formats", {})
     column_anchors = config.get("column_anchors", {})
+    accent = config.get("accent", PALETTE["primary"])
+    icon_text = config.get("icon")
+    accent_tint = mix_colors(accent, "#FFFFFF", 0.88)
 
     def notify_connection(connected):
         if on_connection is not None:
@@ -442,6 +545,16 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
 
     title_row = tk.Frame(title_col, bg=PALETTE["bg"])
     title_row.pack(anchor="w")
+    if icon_text:
+        tk.Label(
+            title_row,
+            text=icon_text,
+            font=(FONT_FAMILY, 9, "bold"),
+            bg=accent_tint,
+            fg=accent,
+            width=3,
+            pady=4,
+        ).pack(side="left", padx=(0, 10))
     tk.Label(
         title_row,
         text=title_text,
@@ -453,8 +566,8 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
         title_row,
         text="0",
         font=(FONT_FAMILY, 8, "bold"),
-        bg=PALETTE["primary_soft"],
-        fg=PALETTE["primary_hover"],
+        bg=accent_tint,
+        fg=accent,
         padx=8,
         pady=2,
     )
@@ -616,7 +729,20 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
 
     v_scroll = ttk.Scrollbar(table_card, orient="vertical", command=tree.yview)
     h_scroll = ttk.Scrollbar(table_card, orient="horizontal", command=tree.xview)
-    tree.configure(yscrollcommand=v_scroll.set, xscrollcommand=h_scroll.set)
+
+    def on_xscroll(first, last):
+        """Mirror the tree xview and only show the bar when columns overflow."""
+        h_scroll.set(first, last)
+        try:
+            fits = float(first) <= 0.002 and float(last) >= 0.995
+        except (TypeError, ValueError):
+            fits = False
+        if fits:
+            h_scroll.grid_remove()
+        else:
+            h_scroll.grid(row=1, column=0, sticky="ew")
+
+    tree.configure(yscrollcommand=v_scroll.set, xscrollcommand=on_xscroll)
 
     tree.grid(row=0, column=0, sticky="nsew")
     v_scroll.grid(row=0, column=1, sticky="ns")
@@ -734,7 +860,7 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
         term = "" if placeholder["active"] else raw.strip().lower()
         active_status = status_filter["value"]
         filtered = list(all_records)
-        if active_status:
+        if active_status and status_column:
             filtered = [
                 record
                 for record in filtered
@@ -781,6 +907,19 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             )
         apply_filter()
 
+    def update_status_counts():
+        if not status_chips:
+            return
+        total = len(all_records)
+        counts = {value: 0 for value in status_styles}
+        for record in all_records:
+            value = str(record[status_column] or "")
+            if value in counts:
+                counts[value] += 1
+        for value, chip in status_chips.items():
+            count = total if value is None else counts.get(value, 0)
+            chip.configure(text=f"{chip.base_label} ({count})")
+
     if filter_bar is not None:
         tk.Label(
             filter_bar,
@@ -805,6 +944,7 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             )
             chip.pack(side="left", padx=(0, 6))
             chip.bind("<Button-1>", lambda _event, v=value: set_status_filter(v))
+            chip.base_label = label
             status_chips[value] = chip
 
         add_status_chip("All", None)
@@ -876,6 +1016,7 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             render_rows([])
             count_chip.configure(text="0")
             clear_btn.pack_forget()
+            update_status_counts()
             set_status("Could not load records.", "danger")
             show_banner(str(error))
             notify_connection(False)
@@ -886,7 +1027,10 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
         all_records[:] = records
         notify_connection(True)
         updated_var.set("Updated " + datetime.now().strftime("%H:%M:%S"))
-        _auto_fit_columns(tree, display_columns, all_records)
+        _auto_fit_columns(
+            tree, display_columns, all_records, column_formats, status_column
+        )
+        update_status_counts()
         if sort_state["column"] is not None:
             all_records.sort(key=sort_key, reverse=sort_state["reverse"])
         apply_filter()
@@ -1083,11 +1227,14 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
 
     def refit_later():
         if view.winfo_exists():
-            _auto_fit_columns(tree, display_columns, all_records)
+            _auto_fit_columns(
+                tree, display_columns, all_records, column_formats, status_column
+            )
 
     view.refresh = refresh
     view.search_entry = search_entry
     view.search_var = search_var
+    view.clear_btn = clear_btn
     view.tree = tree
     view.add_record = add_record
     view.edit_record = edit_record
@@ -1853,7 +2000,7 @@ def open_relationship_window(parent, config, entity_id):
             return "break"
         try:
             if is_repair:
-                counts = database.execute_transaction(
+                database.execute_transaction(
                     [
                         (queries.DECREMENT_MODULE_QUANTITY_QUERY, (1, module_id, 1)),
                         (
@@ -1862,26 +2009,9 @@ def open_relationship_window(parent, config, entity_id):
                             ),
                             (entity_id, module_id),
                         ),
-                    ]
+                    ],
+                    require_affected=(0,),
                 )
-                if counts[0] == 0:
-                    database.execute_transaction(
-                        [
-                            (
-                                queries.delete_relationship_query(
-                                    config["junction"], config["entity_column"]
-                                ),
-                                (entity_id, module_id),
-                            )
-                        ]
-                    )
-                    messagebox.showerror(
-                        "Invalid — Out of Stock",
-                        "Insufficient stock for this module.",
-                        parent=window,
-                    )
-                    refresh()
-                    return "break"
             else:
                 database.execute(
                     queries.insert_relationship_query(

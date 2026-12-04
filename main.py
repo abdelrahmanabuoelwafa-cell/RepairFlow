@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk
 
 import customers
@@ -15,7 +16,6 @@ import repairs
 import suppliers
 from ui_common import (
     APP_NAME,
-    CURRENCY_CODE,
     DATE_DISPLAY_FORMAT,
     FONT_FAMILY,
     PALETTE,
@@ -25,6 +25,8 @@ from ui_common import (
     enable_dpi_awareness,
     format_currency,
     open_record_form,
+    paint_horizontal_gradient,
+    paint_vertical_gradient,
 )
 
 APP_VERSION = "1.1"
@@ -98,32 +100,36 @@ def _fetch_dashboard_stats():
 def _create_kpi_card(
     parent, title, value, subtitle, accent_color, tint_color, icon_text, on_click=None
 ):
-    """Build a crisp KPI metric card with a tinted icon badge."""
+    """Build a colorful KPI metric card with a tinted surface and accent bar."""
     card = tk.Frame(
         parent,
-        bg=PALETTE["surface"],
+        bg=tint_color,
         highlightbackground=PALETTE["border"],
         highlightthickness=1,
-        padx=16,
-        pady=12,
+        cursor="hand2" if on_click is not None else "arrow",
     )
-    top = tk.Frame(card, bg=PALETTE["surface"])
+    tk.Frame(card, bg=accent_color, height=4).pack(fill="x")
+
+    body = tk.Frame(card, bg=tint_color, padx=12, pady=10)
+    body.pack(fill="both", expand=True)
+
+    top = tk.Frame(body, bg=tint_color)
     top.pack(fill="x")
 
     title_label = tk.Label(
         top,
         text=title.upper(),
         font=(FONT_FAMILY, 8, "bold"),
-        bg=PALETTE["surface"],
-        fg=PALETTE["muted"],
+        bg=tint_color,
+        fg=PALETTE["text_secondary"],
     )
     title_label.pack(side="left", anchor="center")
 
     badge = tk.Label(
         top,
         text=icon_text,
-        font=(FONT_FAMILY, 10, "bold"),
-        bg=tint_color,
+        font=(FONT_FAMILY, 8, "bold"),
+        bg="#FFFFFF",
         fg=accent_color,
         width=3,
         pady=3,
@@ -131,33 +137,51 @@ def _create_kpi_card(
     badge.pack(side="right")
 
     val_label = tk.Label(
-        card,
+        body,
         text=value,
-        font=(FONT_FAMILY, 21, "bold"),
-        bg=PALETTE["surface"],
+        font=(FONT_FAMILY, 22, "bold"),
+        bg=tint_color,
         fg=PALETTE["text"],
         anchor="w",
     )
-    val_label.pack(fill="x", pady=(8, 2))
+    val_label.pack(fill="x", pady=(5, 0))
+
+    def fit_value(_event=None):
+        available = card.winfo_width() - 28
+        if available < 60:
+            return
+        size = 22
+        while size > 13:
+            width = tkfont.Font(
+                family=FONT_FAMILY, size=size, weight="bold"
+            ).measure(str(val_label.cget("text")))
+            if width <= available:
+                break
+            size -= 1
+        val_label.configure(font=(FONT_FAMILY, size, "bold"))
+
+    card.fit_value = fit_value
+    card.bind("<Configure>", fit_value)
 
     subtitle_label = tk.Label(
-        card,
+        body,
         text=subtitle,
         font=(FONT_FAMILY, 9),
-        bg=PALETTE["surface"],
+        bg=tint_color,
         fg=PALETTE["muted"],
         anchor="w",
     )
-    subtitle_label.pack(fill="x")
+    subtitle_label.pack(fill="x", pady=(1, 0))
 
     if on_click is not None:
+
         def on_enter(_event):
-            card.configure(highlightbackground=PALETTE["primary"])
+            card.configure(highlightbackground=accent_color)
 
         def on_leave(_event):
             card.configure(highlightbackground=PALETTE["border"])
 
-        for widget in (card, top, title_label, badge, val_label, subtitle_label):
+        for widget in (card, body, top, title_label, badge, val_label, subtitle_label):
             widget.configure(cursor="hand2")
             widget.bind("<Button-1>", lambda _event: on_click())
             widget.bind("<Enter>", on_enter)
@@ -169,29 +193,36 @@ def _create_kpi_card(
 
 
 def _create_quick_card(parent, title, subtitle, accent_color, tint_color, icon_text, on_click):
-    """Build a clickable module card for the Dashboard overview."""
+    """Build a clickable module card with a colored spine for the Dashboard."""
     card = tk.Frame(
         parent,
         bg=PALETTE["surface"],
         highlightbackground=PALETTE["border"],
         highlightthickness=1,
         cursor="hand2",
-        padx=16,
-        pady=12,
     )
 
+    spine = tk.Frame(card, bg=accent_color, width=4, cursor="hand2")
+    spine.pack(side="left", fill="y")
+
+    body = tk.Frame(
+        card, bg=PALETTE["surface"], padx=14, pady=9, cursor="hand2"
+    )
+    body.pack(side="left", fill="both", expand=True)
+
     icon_badge = tk.Label(
-        card,
+        body,
         text=icon_text,
-        font=(FONT_FAMILY, 11, "bold"),
+        font=(FONT_FAMILY, 10, "bold"),
         bg=tint_color,
         fg=accent_color,
         width=3,
         pady=7,
+        cursor="hand2",
     )
     icon_badge.pack(side="left", padx=(0, 12))
 
-    inner = tk.Frame(card, bg=PALETTE["surface"])
+    inner = tk.Frame(body, bg=PALETTE["surface"], cursor="hand2")
     inner.pack(side="left", fill="both", expand=True)
 
     title_lbl = tk.Label(
@@ -201,6 +232,7 @@ def _create_quick_card(parent, title, subtitle, accent_color, tint_color, icon_t
         bg=PALETTE["surface"],
         fg=PALETTE["text"],
         anchor="w",
+        cursor="hand2",
     )
     title_lbl.pack(fill="x")
 
@@ -211,34 +243,36 @@ def _create_quick_card(parent, title, subtitle, accent_color, tint_color, icon_t
         bg=PALETTE["surface"],
         fg=PALETTE["muted"],
         anchor="w",
-        pady=2,
+        pady=1,
+        cursor="hand2",
     )
     sub_lbl.pack(fill="x")
 
     arrow_lbl = tk.Label(
-        card,
+        body,
         text="›",
         font=(FONT_FAMILY, 16, "bold"),
         bg=PALETTE["surface"],
-        fg=PALETTE["border_strong"],
+        fg=accent_color,
+        cursor="hand2",
     )
     arrow_lbl.pack(side="right", padx=(8, 0))
 
+    def paint(bg, border):
+        card.configure(highlightbackground=border)
+        body.configure(bg=bg)
+        inner.configure(bg=bg)
+        title_lbl.configure(bg=bg)
+        sub_lbl.configure(bg=bg)
+        arrow_lbl.configure(bg=bg)
+
     def on_enter(_event):
-        card.configure(highlightbackground=PALETTE["primary"])
-        for widget in (card, inner, title_lbl, sub_lbl, arrow_lbl):
-            widget.configure(bg=PALETTE["surface_hover"])
-        title_lbl.configure(fg=PALETTE["primary_hover"])
-        arrow_lbl.configure(fg=PALETTE["primary"])
+        paint(PALETTE["surface_hover"], accent_color)
 
     def on_leave(_event):
-        card.configure(highlightbackground=PALETTE["border"])
-        for widget in (card, inner, title_lbl, sub_lbl, arrow_lbl):
-            widget.configure(bg=PALETTE["surface"])
-        title_lbl.configure(fg=PALETTE["text"])
-        arrow_lbl.configure(fg=PALETTE["border_strong"])
+        paint(PALETTE["surface"], PALETTE["border"])
 
-    for widget in (card, icon_badge, inner, title_lbl, sub_lbl, arrow_lbl):
+    for widget in (card, spine, body, icon_badge, inner, title_lbl, sub_lbl, arrow_lbl):
         widget.bind("<Enter>", on_enter)
         widget.bind("<Leave>", on_leave)
         widget.bind("<Button-1>", lambda _event: on_click())
@@ -274,7 +308,7 @@ def build_app():
     root.title(f"{APP_NAME} — Repair Management")
     screen_width = root.winfo_screenwidth()
     screen_height = root.winfo_screenheight()
-    window_width = min(1440, max(1120, screen_width - 80))
+    window_width = min(1440, max(1120, screen_width - 44))
     window_height = min(860, max(680, screen_height - 100))
     root.geometry(f"{window_width}x{window_height}")
     root.minsize(min(1120, window_width), min(660, window_height))
@@ -342,8 +376,19 @@ def build_app():
         anchor="w",
     ).pack(anchor="w")
 
-    tk.Frame(sidebar, bg=PALETTE["sidebar_sep"], height=1).pack(
-        fill="x", padx=16, pady=(0, 10)
+    accent_line = tk.Canvas(
+        sidebar,
+        height=2,
+        bd=0,
+        highlightthickness=0,
+        bg=PALETTE["sidebar_bg"],
+    )
+    accent_line.pack(fill="x", padx=16, pady=(0, 10))
+    accent_line.bind(
+        "<Configure>",
+        lambda _event: paint_horizontal_gradient(
+            accent_line, "#2563EB", "#22D3EE"
+        ),
     )
 
     sections = [
@@ -427,53 +472,108 @@ def build_app():
     def render_dashboard():
         dash = tk.Frame(workspace, bg=PALETTE["bg"])
 
-        header = tk.Frame(dash, bg=PALETTE["bg"])
-        header.pack(fill="x", padx=28, pady=(18, 12))
+        hero = tk.Frame(dash, bg=PALETTE["hero_top"], height=104)
+        hero.pack(fill="x", padx=28, pady=(18, 14))
+        hero.pack_propagate(False)
 
-        title_col = tk.Frame(header, bg=PALETTE["bg"])
-        title_col.pack(side="left")
-        tk.Label(
-            title_col,
+        hero_canvas = tk.Canvas(
+            hero, highlightthickness=0, bd=0, bg=PALETTE["hero_top"]
+        )
+        hero_canvas.place(x=0, y=0, relwidth=1, relheight=1)
+
+        def paint_hero(_event=None):
+            paint_vertical_gradient(
+                hero_canvas, PALETTE["hero_top"], PALETTE["hero_bottom"]
+            )
+            hero_canvas.delete("deco")
+            width = hero_canvas.winfo_width() or 1200
+            hero_canvas.create_oval(
+                width - 120,
+                -80,
+                width + 140,
+                180,
+                outline=PALETTE["hero_glow"],
+                width=2,
+                tags="deco",
+            )
+            hero_canvas.create_oval(
+                width - 310,
+                55,
+                width - 150,
+                215,
+                outline="#2C5AAE",
+                width=2,
+                tags="deco",
+            )
+
+        hero_canvas.bind("<Configure>", paint_hero)
+        paint_hero()
+
+        hero_canvas.create_text(
+            26,
+            15,
+            anchor="nw",
+            text="LIVE WORKSPACE",
+            font=(FONT_FAMILY, 7, "bold"),
+            fill=PALETTE["hero_muted"],
+        )
+        hero_canvas.create_text(
+            26,
+            27,
+            anchor="nw",
             text="Dashboard",
-            font=(FONT_FAMILY, 20, "bold"),
-            bg=PALETTE["bg"],
-            fg=PALETTE["text"],
-        ).pack(anchor="w")
-        tk.Label(
-            title_col,
-            text="Real-time overview of your repair center operations",
+            font=(FONT_FAMILY, 21, "bold"),
+            fill=PALETTE["hero_title"],
+        )
+        hero_canvas.create_text(
+            26,
+            63,
+            anchor="nw",
+            text="Real-time overview of your repair center",
             font=(FONT_FAMILY, 10),
-            bg=PALETTE["bg"],
-            fg=PALETTE["muted"],
-        ).pack(anchor="w", pady=(2, 0))
-        updated_var = tk.StringVar(value="Loading live data…")
-        tk.Label(
-            title_col,
-            textvariable=updated_var,
+            fill=PALETTE["hero_sub"],
+        )
+        hero_updated = hero_canvas.create_text(
+            26,
+            84,
+            anchor="nw",
+            text="Loading live data…",
             font=(FONT_FAMILY, 8),
-            bg=PALETTE["bg"],
-            fg=PALETTE["muted"],
-        ).pack(anchor="w", pady=(2, 0))
+            fill=PALETTE["hero_muted"],
+        )
 
-        right_controls = tk.Frame(header, bg=PALETTE["bg"])
-        right_controls.pack(side="right", anchor="center")
+        hero_actions = tk.Frame(
+            hero,
+            bg=PALETTE["hero_panel"],
+            highlightbackground=PALETTE["hero_panel_border"],
+            highlightthickness=1,
+            padx=12,
+            pady=8,
+        )
+        hero_actions.place(relx=1.0, rely=0.5, anchor="e", x=-20)
+
+        hero_chip = tk.Frame(hero_actions, bg=PALETTE["hero_panel"])
+        hero_chip.pack(anchor="e")
         dash_dot = tk.Label(
-            right_controls,
+            hero_chip,
             text="●",
-            font=(FONT_FAMILY, 11),
-            bg=PALETTE["bg"],
-            fg=PALETTE["muted"],
+            font=(FONT_FAMILY, 10),
+            bg=PALETTE["hero_panel"],
+            fg=PALETTE["sidebar_muted"],
         )
         dash_dot.pack(side="left")
         dash_conn = tk.Label(
-            right_controls,
+            hero_chip,
             text="Checking…",
-            font=(FONT_FAMILY, 9, "bold"),
-            bg=PALETTE["bg"],
-            fg=PALETTE["muted"],
+            font=(FONT_FAMILY, 8, "bold"),
+            bg=PALETTE["hero_panel"],
+            fg="#94A3B8",
         )
-        dash_conn.pack(side="left", padx=(6, 14))
-        register_connection_badge(dash_dot, dash_conn)
+        dash_conn.pack(side="left", padx=(6, 0))
+        register_connection_badge(dash_dot, dash_conn, dark=True)
+
+        hero_buttons = tk.Frame(hero_actions, bg=PALETTE["hero_panel"])
+        hero_buttons.pack(anchor="e", pady=(6, 0))
 
         stats = _fetch_dashboard_stats()
         set_connection_state(stats["connected"])
@@ -518,7 +618,7 @@ def build_app():
                 PALETTE["success"],
                 "#ECFDF5",
                 "EGP",
-                lambda: select_section("payments"),
+                lambda: select_section("payments", status_filter="Paid"),
             ),
         ]
         kpi_cards = []
@@ -563,11 +663,13 @@ def build_app():
         ).pack(anchor="w", pady=(0, 10))
 
         modules_grid = tk.Frame(modules_col, bg=PALETTE["bg"])
-        modules_grid.pack(fill="x")
+        modules_grid.pack(fill="both", expand=True)
         modules_grid.columnconfigure(0, weight=1, uniform="qcards")
         modules_grid.columnconfigure(1, weight=1, uniform="qcards")
 
         module_items = [section for section in sections if section[0] != "dashboard"]
+        for row_index in range((len(module_items) + 1) // 2):
+            modules_grid.rowconfigure(row_index, weight=1, uniform="qrows")
         for index, (key, title, subtitle, color, tint, icon_text, _cfg) in enumerate(
             module_items
         ):
@@ -582,7 +684,9 @@ def build_app():
                 lambda key=key: select_section(key),
             )
             if index == len(module_items) - 1 and len(module_items) % 2 == 1:
-                quick_card.grid(row=row, column=0, columnspan=2, pady=5, sticky="ew")
+                quick_card.grid(
+                    row=row, column=0, columnspan=2, pady=5, sticky="nsew"
+                )
             else:
                 pad_right = 0 if column == 1 else 10
                 quick_card.grid(
@@ -590,7 +694,7 @@ def build_app():
                     column=column,
                     padx=(0, pad_right),
                     pady=5,
-                    sticky="ew",
+                    sticky="nsew",
                 )
 
         right_col = tk.Frame(content, bg=PALETTE["bg"])
@@ -603,7 +707,7 @@ def build_app():
             highlightbackground=PALETTE["border"],
             highlightthickness=1,
             padx=14,
-            pady=10,
+            pady=8,
         )
         pipeline_card.pack(fill="x", pady=(0, 12))
         pipeline_head = tk.Frame(pipeline_card, bg=PALETTE["surface"])
@@ -662,7 +766,7 @@ def build_app():
             label.pack()
             underline = tk.Frame(holder, bg=PALETTE["surface"], height=2)
             underline.pack(fill="x", pady=(3, 0))
-            for widget in (holder, label):
+            for widget in (holder, label, underline):
                 widget.bind(
                     "<Button-1>",
                     lambda _event, tab_name=name: switch_activity_tab(tab_name),
@@ -714,12 +818,12 @@ def build_app():
             selectmode="browse",
             style="Dashboard.Treeview",
         )
-        recent_tree.heading("device", text="Device", anchor="w")
+        recent_tree.heading("device", text="Customer / Device", anchor="w")
         recent_tree.heading("status", text="Status", anchor="center")
         recent_tree.heading("date", text="Date", anchor="center")
-        recent_tree.column("device", width=150, minwidth=110, anchor="w", stretch=True)
-        recent_tree.column("status", width=95, minwidth=80, anchor="center", stretch=False)
-        recent_tree.column("date", width=72, minwidth=64, anchor="center", stretch=False)
+        recent_tree.column("device", width=110, minwidth=100, anchor="w", stretch=True)
+        recent_tree.column("status", width=92, minwidth=80, anchor="center", stretch=False)
+        recent_tree.column("date", width=78, minwidth=74, anchor="center", stretch=False)
         for status_value, style in repairs.CONFIG.get("status_styles", {}).items():
             tag_name = "status::" + status_value.replace(" ", "_")
             if isinstance(style, dict):
@@ -768,9 +872,9 @@ def build_app():
         balances_tree.heading("customer", text="Customer", anchor="w")
         balances_tree.heading("paid", text="Paid", anchor="e")
         balances_tree.heading("remaining", text="Remaining", anchor="e")
-        balances_tree.column("customer", width=120, minwidth=80, anchor="w", stretch=True)
-        balances_tree.column("paid", width=95, minwidth=80, anchor="e", stretch=False)
-        balances_tree.column("remaining", width=100, minwidth=80, anchor="e", stretch=False)
+        balances_tree.column("customer", width=100, minwidth=90, anchor="w", stretch=True)
+        balances_tree.column("paid", width=88, minwidth=80, anchor="e", stretch=False)
+        balances_tree.column("remaining", width=92, minwidth=84, anchor="e", stretch=False)
         balances_tree.tag_configure("due", background="#FEF2F2", foreground="#991B1B")
         balances_tree.grid(row=0, column=0, sticky="nsew")
         balances_scroll = ttk.Scrollbar(
@@ -862,7 +966,7 @@ def build_app():
             for status, count in current["pipeline"]:
                 color = STATUS_COLORS.get(status, PALETTE["muted"])
                 row = tk.Frame(pipeline_body, bg=PALETTE["surface"], cursor="hand2")
-                row.pack(fill="x", pady=(0, 6))
+                row.pack(fill="x", pady=(0, 4))
                 top = tk.Frame(row, bg=PALETTE["surface"], cursor="hand2")
                 top.pack(fill="x")
                 dot_label = tk.Label(
@@ -892,17 +996,19 @@ def build_app():
                     cursor="hand2",
                 )
                 count_label.pack(side="right")
-                track = tk.Frame(
-                    pipeline_body,
-                    bg=PALETTE["surface_alt"],
-                    height=5,
-                    cursor="hand2",
-                )
-                track.pack(fill="x", pady=(3, 0))
-                track.pack_propagate(False)
+                click_widgets = [row, top, dot_label, status_label, count_label]
                 if count:
+                    track = tk.Frame(
+                        pipeline_body,
+                        bg=PALETTE["surface_alt"],
+                        height=5,
+                        cursor="hand2",
+                    )
+                    track.pack(fill="x", pady=(2, 0))
+                    track.pack_propagate(False)
                     fill = tk.Frame(track, bg=color, height=5)
                     fill.place(x=0, y=0, relwidth=count / max_count, relheight=1)
+                    click_widgets.append(track)
 
                 def on_pipeline_enter(
                     _event, s_label=status_label, c_label=count_label
@@ -916,7 +1022,7 @@ def build_app():
                     s_label.configure(fg=PALETTE["text_secondary"])
                     c_label.configure(fg=PALETTE["text"])
 
-                for widget in (row, top, dot_label, status_label, count_label, track):
+                for widget in click_widgets:
                     widget.bind(
                         "<Button-1>",
                         lambda _event, s=status: select_section(
@@ -998,37 +1104,42 @@ def build_app():
             kpi_cards[1].value_label.configure(text=current["devices"])
             kpi_cards[2].value_label.configure(text=current["repairs"])
             kpi_cards[3].value_label.configure(text=current["revenue"])
+            for card in kpi_cards:
+                card.fit_value()
             set_connection_state(current["connected"])
             update_pipeline(current)
             update_recent(current)
             update_balances(current)
-            updated_var.set("Updated " + datetime.now().strftime("%H:%M:%S"))
+            hero_canvas.itemconfigure(
+                hero_updated,
+                text="Updated " + datetime.now().strftime("%H:%M:%S"),
+            )
 
         def refresh_stats():
             apply_stats(_fetch_dashboard_stats())
 
         ttk.Button(
-            right_controls,
+            hero_buttons,
             text="+ Customer",
-            style="Secondary.TButton",
+            style="Hero.TButton",
             command=lambda: open_record_form(root, customers.CONFIG, refresh_stats),
         ).pack(side="left", padx=(0, 6))
         ttk.Button(
-            right_controls,
+            hero_buttons,
             text="+ Repair",
-            style="Secondary.TButton",
+            style="Hero.TButton",
             command=lambda: open_record_form(root, repairs.CONFIG, refresh_stats),
         ).pack(side="left", padx=(0, 6))
         ttk.Button(
-            right_controls,
+            hero_buttons,
             text="+ Payment",
-            style="Secondary.TButton",
+            style="Hero.TButton",
             command=lambda: open_record_form(root, payments.CONFIG, refresh_stats),
         ).pack(side="left", padx=(0, 8))
         ttk.Button(
-            right_controls,
+            hero_buttons,
             text="↻  Refresh",
-            style="Primary.TButton",
+            style="Glow.TButton",
             command=refresh_stats,
         ).pack(side="left")
 

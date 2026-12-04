@@ -1,11 +1,13 @@
 """Module management window."""
 
 import queries
-from ui_common import open_entity_window
+from ui_common import PALETTE, open_entity_window
 
 
 CONFIG = {
     "title": "Modules",
+    "accent": PALETTE["primary"],
+    "icon": "MD",
     "singular": "module",
     "plural": "modules",
     "table": "MODULE",
