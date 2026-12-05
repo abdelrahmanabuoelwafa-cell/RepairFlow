@@ -609,7 +609,9 @@ def build_app():
                 PALETTE["warning"],
                 "#FFFBEB",
                 "RP",
-                lambda: select_section("repairs"),
+                lambda: select_section(
+                    "repairs", status_filter=repairs.ACTIVE_STATUSES
+                ),
             ),
             (
                 "Paid Revenue",

@@ -34,6 +34,7 @@ CONFIG = {
         "PAYMENT_DATE": "date",
     },
     "status_column": "STATUS",
+    "sum_column": "AMOUNT",
     "status_styles": {
         "Pending": {"bg": "#FFFBEB"},
         "Paid": {"bg": "#ECFDF5"},

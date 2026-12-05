@@ -46,7 +46,7 @@ SUM(REPAIR_COST) - SUM(AMOUNT WHERE STATUS='Paid')
 
 🛠️ Stack: Python 3.14 · Tkinter/ttk · SQL Server/T-SQL · pyodbc · ODBC 18 · uuid · decimal · csv · ctypes · mss + imageio-ffmpeg (Demo فقط).
 
-📊 Demo: 13 عميل · 18 جهاز · 4 ورش · 9 موديولات · 21 إصلاح · 25 دفعة · EGP 26,850.00 · 10 إصلاحات نشطة.
+📊 Demo: 5 عملاء · 9 أجهزة · 4 ورش · 9 موديولات · 12 إصلاح · 13 دفعة · EGP 18,250.00 · 4 إصلاحات نشطة.
 
 💬 سؤال للنقاش: إيه أصعب Integrity Issue قابلتك في نظام بيربط مخزون بمدفوعات؟
 
@@ -80,7 +80,7 @@ https://github.com/abdelrahmanabuoelwafa-cell
 
 🛠️ Stack: Python 3.14 · Tkinter/ttk · SQL Server · pyodbc · ODBC 18 · uuid · decimal · csv · mss + imageio-ffmpeg (Demo).
 
-📊 Demo: 21 إصلاح · 25 دفعة · EGP 26,850.00 · 31/31 UI Checks.
+📊 Demo: 12 إصلاح · 13 دفعة · EGP 18,250.00 · 31/31 UI Checks.
 
 🔗 https://github.com/abdelrahmanabuoelwafa-cell
 
@@ -156,7 +156,7 @@ SUM(REPAIR_COST) - SUM(AMOUNT WHERE STATUS = 'Paid')
 
 10) الـ Stack والنتيجة
 Python 3.14 · Tkinter/ttk · SQL Server/T-SQL · pyodbc · ODBC Driver 18 · uuid · decimal · csv · ctypes · mss + imageio-ffmpeg للديمو.
-النتيجة على Demo Data: 13 عميل، 18 جهاز، 4 ورش، 9 موديولات، 21 إصلاح، 25 دفعة، EGP 26,850.00، و31/31 UI Check.
+النتيجة على Demo Data: 5 عملاء، 9 أجهزة، 4 ورش، 9 موديولات، 12 إصلاح، 13 دفعة، EGP 18,250.00، و31/31 UI Check.
 
 الكود: https://github.com/abdelrahmanabuoelwafa-cell
 <!-- AR_LONG_END -->
@@ -200,7 +200,7 @@ with HAVING > 0 and a floor at 0, so no negative balance can appear.
 
 🛠️ Stack: Python 3.14 · Tkinter/ttk · SQL Server/T-SQL · pyodbc · ODBC 18 · uuid · decimal · csv · ctypes · mss + imageio-ffmpeg (demo only).
 
-📊 Demo: 13 customers · 18 devices · 4 shops · 9 modules · 21 repairs · 25 payments · EGP 26,850.00 · 10 active repairs.
+📊 Demo: 5 customers · 9 devices · 4 shops · 9 modules · 12 repairs · 13 payments · EGP 18,250.00 · 4 active repairs.
 
 🔗 Code: https://github.com/abdelrahmanabuoelwafa-cell
 

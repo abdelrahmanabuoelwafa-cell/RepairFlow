@@ -526,6 +526,7 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
     id_column = config["id_column"]
     status_column = config.get("status_column")
     status_styles = config.get("status_styles", {})
+    status_groups = config.get("status_groups", {})
     column_formats = config.get("column_formats", {})
     column_anchors = config.get("column_anchors", {})
     accent = config.get("accent", PALETTE["primary"])
@@ -692,7 +693,7 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
     toolbar.pack(fill="x", padx=28, pady=(0, 12))
 
     filter_bar = None
-    if status_column and status_styles:
+    if status_column and (status_styles or status_groups):
         filter_bar = tk.Frame(view, bg=PALETTE["bg"])
         filter_bar.pack(fill="x", padx=28, pady=(0, 8))
 
@@ -779,7 +780,7 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
     sort_state = {"column": None, "reverse": False}
     all_records = []
     visible_records = []
-    status_filter = {"value": None}
+    status_filter = {"value": None, "label": None}
     status_chips = {}
     action_buttons = []
 
@@ -851,6 +852,13 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             )
         empty_state.place(relx=0.5, rely=0.45, anchor="center")
 
+    def matches_status(record):
+        active = status_filter["value"]
+        value = str(record[status_column] or "")
+        if isinstance(active, (tuple, list, set, frozenset)):
+            return value in active
+        return value == active
+
     def apply_filter(*_args):
         raw = search_var.get()
         if placeholder["active"] and raw not in ("", "Search…"):
@@ -859,13 +867,12 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             search_entry.configure(fg=PALETTE["text"])
         term = "" if placeholder["active"] else raw.strip().lower()
         active_status = status_filter["value"]
+        active_label = status_filter.get("label") or (
+            str(active_status) if active_status else ""
+        )
         filtered = list(all_records)
         if active_status and status_column:
-            filtered = [
-                record
-                for record in filtered
-                if str(record[status_column] or "") == active_status
-            ]
+            filtered = [record for record in filtered if matches_status(record)]
         if term:
             filtered = [
                 record
@@ -875,29 +882,59 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
 
         visible_records[:] = filtered
         render_rows(filtered)
-        count_chip.configure(text=f"{len(all_records):,}")
+        count_chip.configure(
+            text=(
+                f"{len(filtered):,} / {len(all_records):,}"
+                if active_status
+                else f"{len(all_records):,}"
+            )
+        )
+        total_suffix = ""
+        sum_column = config.get("sum_column")
+        if sum_column and filtered:
+            total_value = sum(
+                (Decimal(str(record[sum_column] or 0)) for record in filtered),
+                Decimal("0"),
+            )
+            total_suffix = f" · Total {format_currency(total_value)}"
         if active_status and term:
-            set_status(
+            message = (
                 f"Showing {len(filtered):,} of {len(all_records):,} {plural} · "
-                f"{active_status} · search"
+                f"{active_label} · search"
             )
         elif active_status:
-            set_status(
+            message = (
                 f"Showing {len(filtered):,} of {len(all_records):,} {plural} · "
-                f"{active_status}"
+                f"{active_label}"
             )
         elif term:
-            set_status(f"Showing {len(filtered):,} of {len(all_records):,} {plural}")
+            message = f"Showing {len(filtered):,} of {len(all_records):,} {plural}"
         else:
-            set_status(f"{len(all_records):,} {plural} loaded")
+            message = f"{len(all_records):,} {plural} loaded"
+        set_status(message + total_suffix)
         if term:
             clear_btn.pack(side="right", padx=(8, 0))
         else:
             clear_btn.pack_forget()
-        update_empty_state(bool(filtered), term, status=active_status)
+        update_empty_state(bool(filtered), term, status=active_label)
 
-    def set_status_filter(value):
+    def set_status_filter(value, label=None):
+        if isinstance(value, (list, set)):
+            value = tuple(value)
         status_filter["value"] = value
+        if label is None:
+            label = next(
+                (
+                    group_label
+                    for group_label, group_values in status_groups.items()
+                    if isinstance(value, (tuple, list, set, frozenset))
+                    and tuple(group_values) == tuple(value)
+                ),
+                None,
+            )
+        if label is None:
+            label = value
+        status_filter["label"] = label
         for chip_value, chip in status_chips.items():
             active = chip_value == value
             chip.configure(
@@ -917,7 +954,17 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
             if value in counts:
                 counts[value] += 1
         for value, chip in status_chips.items():
-            count = total if value is None else counts.get(value, 0)
+            if value is None:
+                count = total
+            elif isinstance(value, (tuple, list, set, frozenset)):
+                members = set(value)
+                count = sum(
+                    1
+                    for record in all_records
+                    if str(record[status_column] or "") in members
+                )
+            else:
+                count = counts.get(value, 0)
             chip.configure(text=f"{chip.base_label} ({count})")
 
     if filter_bar is not None:
@@ -943,11 +990,16 @@ def build_entity_view(parent, config, dialog_parent=None, on_connection=None):
                 highlightbackground=PALETTE["border"],
             )
             chip.pack(side="left", padx=(0, 6))
-            chip.bind("<Button-1>", lambda _event, v=value: set_status_filter(v))
+            chip.bind(
+                "<Button-1>",
+                lambda _event, v=value, l=label: set_status_filter(v, label=l),
+            )
             chip.base_label = label
             status_chips[value] = chip
 
         add_status_chip("All", None)
+        for group_label, group_values in status_groups.items():
+            add_status_chip(group_label, tuple(group_values))
         for status_value in status_styles:
             add_status_chip(status_value, status_value)
         set_status_filter(None)

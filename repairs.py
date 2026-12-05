@@ -4,6 +4,9 @@ import queries
 from ui_common import PALETTE, open_entity_window
 
 
+# A repair is still "active" until it is completed or cancelled.
+ACTIVE_STATUSES = ("Received", "In Progress", "Waiting for Parts")
+
 CONFIG = {
     "title": "Repairs",
     "accent": PALETTE["danger"],
@@ -40,6 +43,7 @@ CONFIG = {
         "REMAINING": "currency",
     },
     "status_column": "STATUS",
+    "status_groups": {"Active": ACTIVE_STATUSES},
     "status_styles": {
         "Received": {"bg": "#F1F5F9"},
         "In Progress": {"bg": "#EFF6FF"},

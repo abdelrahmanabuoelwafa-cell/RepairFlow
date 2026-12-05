@@ -3,6 +3,10 @@
 Run from the project root with ``python demo/seed_demo.py``. Existing rows are
 preserved; the one sample customer/shop/supplier/module is normalized, and demo
 rows (ids that start with ``demo-``) are replaced safely on every run.
+
+By default the seed keeps a compact five-customer demo and all of their related
+devices, repairs, payments, and module links. Set ``KEEP_CUSTOMER_IDS = None``
+to seed the full twelve-customer dataset instead.
 """
 
 from datetime import date
@@ -19,6 +23,16 @@ EXISTING_DEVICE = "027ee7fd-0dff-4598-8467-20c7fce4ed6c"
 EXISTING_SHOP = "37814e1e-c17d-4e5e-9990-0de425043adf"
 EXISTING_SUPPLIER = "27950c92-af96-4dd9-b307-16a8bb4e38c3"
 EXISTING_MODULE = "b4dbb5b9-e179-4090-9391-b7e57ad67158"
+
+# Compact demo: keep only these five customers and all of their related rows.
+# Set to None to seed the full twelve-customer dataset.
+KEEP_CUSTOMER_IDS = {
+    "demo-cust-01",  # Mona El-Sayed
+    "demo-cust-02",  # Youssef Ibrahim
+    "demo-cust-04",  # Omar Khaled
+    "demo-cust-06",  # Karim Mostafa
+    "demo-cust-07",  # Salma Adel
+}
 
 CUSTOMERS = [
     ("demo-cust-00", "Ahmed Hassan", "01009876543", "Nasr City, Cairo"),
@@ -216,7 +230,26 @@ def main():
     ):
         execute(f"DELETE FROM {table} WHERE {column} LIKE ?", ("demo-%",))
 
-    for row in CUSTOMERS:
+    if KEEP_CUSTOMER_IDS is None:
+        customers = CUSTOMERS
+        devices = DEVICES
+        repairs = REPAIRS
+        payments = PAYMENTS
+        repair_modules = REPAIR_MODULES
+    else:
+        customers = [row for row in CUSTOMERS if row[0] in KEEP_CUSTOMER_IDS]
+        device_ids = {
+            row[0] for row in DEVICES if row[1] in KEEP_CUSTOMER_IDS
+        }
+        devices = [row for row in DEVICES if row[0] in device_ids]
+        repair_ids = {row[0] for row in REPAIRS if row[1] in device_ids}
+        repairs = [row for row in REPAIRS if row[0] in repair_ids]
+        payments = [row for row in PAYMENTS if row[1] in repair_ids]
+        repair_modules = [
+            row for row in REPAIR_MODULES if row[0] in repair_ids
+        ]
+
+    for row in customers:
         execute(
             "INSERT INTO CUSTOMER (CUSTOMER_ID, NAME, PHONE, ADDRESS) VALUES (?, ?, ?, ?)",
             row,
@@ -239,25 +272,25 @@ def main():
             "VALUES (?, ?, ?, ?, ?, ?)",
             row,
         )
-    for row in DEVICES:
+    for row in devices:
         execute(
             "INSERT INTO DEVICE (DEVICE_ID, CUSTOMER_ID, CATEGORY, BRAND, MODEL_NUM) "
             "VALUES (?, ?, ?, ?, ?)",
             row,
         )
-    for row in REPAIRS:
+    for row in repairs:
         execute(
             "INSERT INTO REPAIRS (REPAIR_ID, DEVICE_ID, REPAIR_SHOP_ID, DATE_IN, DATE_OUT, STATUS, REPAIR_COST) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             row,
         )
-    for row in PAYMENTS:
+    for row in payments:
         execute(
             "INSERT INTO PAYMENT (PAYMENT_ID, REPAIR_ID, AMOUNT, PAYMENT_TYPE, STATUS, PAYMENT_DATE) "
             "VALUES (?, ?, ?, ?, ?, ?)",
             row,
         )
-    for repair_id, module_id in REPAIR_MODULES:
+    for repair_id, module_id in repair_modules:
         execute(
             "INSERT INTO REPAIR_MODULE (REPAIR_ID, MODULE_ID) VALUES (?, ?)",
             (repair_id, module_id),
